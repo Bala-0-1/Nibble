@@ -1,4 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_description">Today\'s two-minute nibble</string>
+    <string name="app_name" translatable="false">Nibble</string>
+    <string name="sync_backing_up">Backing up to Drive</string>
+    <string name="sync_uploading">Uploading %1$s…</string>
+    <string name="sync_restoring">Restoring from Drive</string>
+    <string name="sync_downloading">Downloading %1$s…</string>
+    <string name="sync_uploaded_count">%1$d up</string>
+    <string name="sync_downloaded_count">%1$d down</string>
+    <string name="sync_finished">Synced with Drive</string>
+    <string name="sync_summary">%1$s · %2$s</string>
+    <string name="sync_failed">Sync didn\'t finish</string>
+    <string name="import_book_fallback">Imported book</string>
+    <string name="import_pdf_label">Imported PDF</string>
+    <string name="import_section">Section %1$d</string>
+    <string name="import_short_title">%1$s…</string>
+    <string name="notification_channel_reading">Reading nudges</string>
+    <string name="notification_channel_reading_description">Two-minute nibbles and the occasional dry reminder.</string>
+    <string name="notification_channel_sync">Sync</string>
+    <string name="notification_channel_sync_description">Google Drive backup and restore progress.</string>
+    <string name="notification_drip_title">Nibble · now</string>
+    <string name="notification_finish">Finish it</string>
+    <string name="notification_listen">Listen</string>
+    <string name="notification_read_now">Read now</string>
+    <string name="narration_pause">Pause</string>
+    <string name="narration_play">Play</string>
+    <string name="narration_stop">Stop</string>
+    <string name="narration_playing">Narrating · tap to open</string>
+    <string name="narration_paused">Paused</string>
+    <string name="notification_channel_narration">Narration</string>
+    <string name="widget_today">TODAY\'S NIBBLE</string>
+    <string name="widget_open">Open Nibble</string>
+    <string name="widget_empty">Pick a book and start a two-minute nibble.</string>
+    <string name="widget_remaining">%1$d min left · %2$s</string>
+    <string name="sync_separator">" · "</string>
+    <plurals name="sync_lines_kept">
+        <item quantity="one">%1$d line kept</item>
+        <item quantity="other">%1$d lines kept</item>
+    </plurals>
+    <string name="import_unknown_author">Unknown</string>
+    <string name="import_epub_by_author">Imported · %1$s</string>
+    <string name="import_chapter_title">Chapter %1$d</string>
 </resources>

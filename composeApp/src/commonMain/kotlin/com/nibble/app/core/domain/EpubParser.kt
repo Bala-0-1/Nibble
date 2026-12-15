@@ -1,6 +1,9 @@
 package com.nibble.app.core.domain
 
 import kotlin.math.absoluteValue
+import com.nibble.app.core.text.UiTextException
+import com.nibble.app.core.text.textResource
+import com.nibble.app.resources.*
 
 /**
  * Parses an already-unzipped EPUB (§10): META-INF/container.xml → OPF → spine order,
@@ -9,14 +12,7 @@ import kotlin.math.absoluteValue
  */
 object EpubParser {
 
-    class DrmException(message: String) : Exception(message)
-
-    private val COVER_GROUNDS = listOf(
-        Triple(0xFF221E1AL, 0xFFD9A85CL, 0xFFF7F2E8L),
-        Triple(0xFF3C5C4EL, 0xFFBFD3C6L, 0xFFF2F6F1L),
-        Triple(0xFFA96A4EL, 0xFFF6ECE4L, 0xFFF6ECE4L),
-        Triple(0xFF54402FL, 0xFFD89173L, 0xFFEFDDD1L),
-    )
+    class DrmException : UiTextException(textResource(Res.string.book_epub_drm))
 
     /** Image formats the platform decoders handle; anything else (SVG…) is skipped. */
     private val IMAGE_EXTS = setOf("png", "jpg", "jpeg", "gif", "webp", "bmp")
@@ -29,25 +25,26 @@ object EpubParser {
     fun parse(
         entries: Map<String, ByteArray>,
         fallbackTitle: String,
+        labels: BookMetadataLabels,
         saveImage: (relativeName: String, bytes: ByteArray) -> String? = { _, _ -> null },
     ): Book {
         if (entries.keys.any { it.startsWith("META-INF/") && it.contains("rights", true) } ||
             entries.keys.any { it.endsWith(".xml", true) && it.contains("encryption", true) }
         ) {
-            throw DrmException("This file is copy-protected and can't be opened.")
+            throw DrmException()
         }
 
         val container = entries.entryText("META-INF/container.xml")
-            ?: throw IllegalStateException("Not a valid EPUB (no container.xml).")
+            ?: throw UiTextException(textResource(Res.string.book_epub_missing_container))
         val opfPath = Regex("""full-path="([^"]+)"""").find(container)?.groupValues?.get(1)
-            ?: throw IllegalStateException("Not a valid EPUB (no OPF path).")
-        val opf = entries.entryText(opfPath) ?: throw IllegalStateException("EPUB package file missing.")
+            ?: throw UiTextException(textResource(Res.string.book_epub_missing_opf_path))
+        val opf = entries.entryText(opfPath) ?: throw UiTextException(textResource(Res.string.book_epub_missing_package))
         val opfDir = opfPath.substringBeforeLast('/', "")
 
-        val title = Regex("""<dc:title[^>]*>(.*?)</dc:title>""", RegexOption.DOT_MATCHES_ALL)
+        val title = Regex("""(?s)<dc:title[^>]*>(.*?)</dc:title>""")
             .find(opf)?.groupValues?.get(1)?.let { htmlText(it).trim() }?.ifBlank { null } ?: fallbackTitle
-        val author = Regex("""<dc:creator[^>]*>(.*?)</dc:creator>""", RegexOption.DOT_MATCHES_ALL)
-            .find(opf)?.groupValues?.get(1)?.let { htmlText(it).trim() }?.ifBlank { null } ?: "Unknown"
+        val author = Regex("""(?s)<dc:creator[^>]*>(.*?)</dc:creator>""")
+            .find(opf)?.groupValues?.get(1)?.let { htmlText(it).trim() }?.ifBlank { null } ?: labels.unknownAuthor
         val id = "import-" + (title.hashCode().absoluteValue.toString(36))
 
         // manifest: id -> (href, media-type, properties)
@@ -109,22 +106,22 @@ object EpubParser {
             }
             val (text, anchors) = liftAnchors(reflow(htmlText(withTokens)), extracted)
             if (text.length >= 200 && !isFrontMatter(text)) {
-                chapters.add(SpineItem(chapters.size, chapterTitle(doc, chapters.size), text, anchors))
+                chapters.add(SpineItem(chapters.size, chapterTitle(doc, chapters.size, labels), text, anchors))
             }
         }
-        if (chapters.isEmpty()) throw IllegalStateException("No readable text found in this EPUB.")
+        if (chapters.isEmpty()) throw UiTextException(textResource(Res.string.book_epub_no_readable_text))
 
-        val palette = COVER_GROUNDS[title.hashCode().absoluteValue % COVER_GROUNDS.size]
+        val palette = BookColors.imported[title.hashCode().absoluteValue % BookColors.imported.size]
         return Book(
             id = id,
             title = title,
-            shortTitle = if (title.length > 22) title.take(20).trim() + "…" else title,
+            shortTitle = if (title.length > 22) labels.shortTitle(title.take(20).trim()) else title,
             author = author,
             source = BookSource.IMPORT,
-            coverGround = palette.first,
-            coverAccent = palette.second,
-            onCover = palette.third,
-            blurb = "Imported · $author",
+            coverGround = palette.ground,
+            coverAccent = palette.accent,
+            onCover = palette.onCover,
+            blurb = labels.importedBy(author),
             spine = chapters,
             coverPath = coverPath,
         )
@@ -204,10 +201,10 @@ object EpubParser {
         return parts.joinToString("/")
     }
 
-    private fun chapterTitle(doc: String, index: Int): String {
-        val h = Regex("""<h[1-3][^>]*>(.*?)</h[1-3]>""", RegexOption.DOT_MATCHES_ALL).find(doc)
+    private fun chapterTitle(doc: String, index: Int, labels: BookMetadataLabels): String {
+        val h = Regex("""(?s)<h[1-3][^>]*>(.*?)</h[1-3]>""").find(doc)
             ?.groupValues?.get(1)?.let { htmlText(it).trim() }
-        return if (!h.isNullOrBlank() && h.length < 60) h else "Chapter ${index + 1}"
+        return if (!h.isNullOrBlank() && h.length < 60) h else labels.chapterTitle(index + 1)
     }
 
     /** Strip HTML to text, turning block elements into paragraph breaks. */

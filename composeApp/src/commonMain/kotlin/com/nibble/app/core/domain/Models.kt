@@ -112,10 +112,10 @@ data class Session(
 
 /** Self-reported attention tier from onboarding (2a) — seeds the initial nibble length. */
 @Serializable
-enum class AttentionTier(val label: String, val sub: String, val seedWpm: Int) {
-    MILD("Mildly fried", "I finish articles. Sometimes.", 240),
-    DEEP_FRIED("Fully deep-fried", "I reread this sentence twice already.", 200),
-    BEYOND("Beyond saving", "I watch films at 2× with subtitles.", 170),
+enum class AttentionTier(val seedWpm: Int) {
+    MILD(240),
+    DEEP_FRIED(200),
+    BEYOND(170),
 }
 
 /** Dry vs Plain voice (§11). */

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_email_required">Enter your email address.</string>
+    <string name="auth_email_invalid">Enter a valid email address.</string>
+    <string name="auth_password_minimum">Use a password with at least 6 characters.</string>
+    <string name="auth_password_required">Enter your password.</string>
+    <string name="auth_back">Back</string>
+    <string name="auth_welcome">Welcome to Nibble</string>
+    <string name="auth_account">Your account</string>
+    <string name="auth_welcome_description">Create an account or sign in to start reading.</string>
+    <string name="auth_account_description">Manage your account. Connect Google Drive to back up your reading.</string>
+    <string name="auth_unavailable">Accounts are unavailable in this build.</string>
+    <string name="auth_google_mark" translatable="false">G</string>
+    <string name="auth_busy">One moment…</string>
+    <string name="auth_google_continue">Continue with Google</string>
+    <string name="auth_email_alternative">or with email</string>
+    <string name="auth_sign_in">Sign in</string>
+    <string name="auth_create_account">Create account</string>
+    <string name="auth_email">Email</string>
+    <string name="auth_email_label">Email address</string>
+    <string name="auth_email_hint">you@somewhere.com</string>
+    <string name="auth_password">Password</string>
+    <string name="auth_password_create_hint">At least 6 characters</string>
+    <string name="auth_password_hint">Your password</string>
+    <string name="auth_password_hide">Hide password</string>
+    <string name="auth_password_show">Show password</string>
+    <string name="auth_reset_password">Forgot password? Email me a reset</string>
+    <string name="auth_drive_description">Google sign-in can connect your Drive to back up books, progress and saved lines.</string>
+    <string name="auth_local_description">Your books and reading progress stay on this device until you connect Google Drive.</string>
+    <string name="onboarding_wordmark" translatable="false">NIBBLE</string>
+    <string name="onboarding_prescription">Prescription:</string>
+    <string name="onboarding_two_minute_nibbles">2-minute nibbles.</string>
+    <string name="onboarding_diagnose">Diagnose me</string>
+    <string name="onboarding_skip">Skip — I already know</string>
+    <string name="onboarding_tier_mild">Mildly fried</string>
+    <string name="onboarding_tier_mild_description">I finish articles. Sometimes.</string>
+    <string name="onboarding_tier_deep">Fully deep-fried</string>
+    <string name="onboarding_tier_deep_description">I reread this sentence twice already.</string>
+    <string name="onboarding_tier_beyond">Beyond saving</string>
+    <string name="onboarding_tier_beyond_description">I watch films at 2× with subtitles.</string>
+    <string name="onboarding_back">Back to attention level</string>
+    <string name="onboarding_first_book">YOUR FIRST BOOK</string>
+    <string name="onboarding_pick_title">Pick one. Just one.</string>
+    <string name="onboarding_curated_count">Curated · %1$d</string>
+    <string name="onboarding_imported_count">My books · %1$d</string>
+    <string name="onboarding_import">Import an EPUB or PDF</string>
+    <string name="onboarding_dismiss">Dismiss</string>
+    <string name="onboarding_empty_title">Start with a book you love.</string>
+    <string name="onboarding_empty_description">Import an unprotected EPUB or a PDF with selectable text, or choose a curated book.</string>
+    <string name="onboarding_start_with">Start with %1$s</string>
+    <string name="onboarding_choose_book">Choose a book to begin</string>
+    <plurals name="onboarding_book_nibbles">
+        <item quantity="one">%1$d nibble · %2$s</item>
+        <item quantity="other">%1$d nibbles · %2$s</item>
+    </plurals>
+</resources>

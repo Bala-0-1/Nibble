@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="common_cover_description">Cover of %1$s</string>
+    <string name="common_nibble_position">Nibble %1$d of %2$d</string>
+    <string name="common_no_nibbles">No nibbles</string>
+    <string name="common_next_sentence">Next sentence</string>
+    <plurals name="common_reading_streak">
+        <item quantity="one">%1$d day reading streak</item>
+        <item quantity="other">%1$d day reading streak</item>
+    </plurals>
+    <string name="app_opening_library">Opening your library…</string>
+    <string name="app_library_unavailable">Your library couldn&apos;t be opened</string>
+    <string name="app_library_retry_description">Try opening it again. Your saved reading data stays on this device.</string>
+    <string name="app_try_again">Try again</string>
+    <string name="tab_today">Today</string>
+    <string name="tab_shelf">Shelf</string>
+    <string name="tab_damage">Damage</string>
+    <string name="tab_you">You</string>
+    <string name="common_duration_hours">%1$dh %2$dm</string>
+    <string name="common_duration_minutes">%1$dm</string>
+</resources>

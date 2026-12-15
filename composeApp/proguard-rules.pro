@@ -31,3 +31,10 @@
 
 # --- Glance widget receiver (referenced from the manifest) -------------------
 -keep class com.nibble.app.widget.NibbleWidgetReceiver { *; }
+
+# --- PdfBox-Android (references desktop Java/AWT classes absent on Android) ----
+-keep class com.tom_roush.** { *; }
+-dontwarn com.tom_roush.**
+-dontwarn java.awt.**
+-dontwarn javax.imageio.**
+-dontwarn org.apache.**

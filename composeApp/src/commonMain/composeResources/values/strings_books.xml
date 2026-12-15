@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="book_epub_drm">This file is copy-protected and can&apos;t be opened.</string>
+    <string name="book_epub_missing_container">Not a valid EPUB (no container.xml).</string>
+    <string name="book_epub_missing_opf_path">Not a valid EPUB (no OPF path).</string>
+    <string name="book_epub_missing_package">EPUB package file missing.</string>
+    <string name="book_epub_no_readable_text">No readable text found in this EPUB.</string>
+</resources>

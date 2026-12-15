@@ -1,5 +1,8 @@
 package com.nibble.app.core.domain
 
+import com.nibble.app.resources.*
+import org.jetbrains.compose.resources.getString
+
 /**
  * On-device generation (§12). All four jobs run locally so nothing leaves the device.
  *
@@ -41,7 +44,7 @@ class HeuristicModel : OnDeviceModel {
     override suspend fun generate(task: AiTask, grounding: String): Result<String> = runCatching {
         when (task) {
             is AiTask.Recap -> recap(grounding, task.maxWords)
-            is AiTask.WhoGloss -> whoGloss(grounding, task.name) ?: error("No introduction found for ${task.name}.")
+            is AiTask.WhoGloss -> whoGloss(grounding, task.name) ?: error(getString(Res.string.model_no_introduction, task.name))
             is AiTask.StopPoint -> stopPoint(grounding, task.maxWords)
         }
     }
@@ -52,10 +55,10 @@ class HeuristicModel : OnDeviceModel {
     }
 
     /** Extractive recap: the most salient sentences from what's been read, capped. */
-    private fun recap(grounding: String, maxWords: Int): String {
+    private suspend fun recap(grounding: String, maxWords: Int): String {
         val window = grounding.takeLast(6000)
         val sents = sentences(window).filter { it.length in 30..240 }
-        if (sents.isEmpty()) return "You're just getting started."
+        if (sents.isEmpty()) return getString(Res.string.model_getting_started)
         val names = properNouns(grounding).keys
         // Score by presence of named characters + a mild length preference + recency.
         val scored = sents.mapIndexed { i, s ->
@@ -69,14 +72,14 @@ class HeuristicModel : OnDeviceModel {
         return capWords(chosen.joinToString(" "), maxWords)
     }
 
-    private fun whoGloss(grounding: String, name: String): String? {
+    private suspend fun whoGloss(grounding: String, name: String): String? {
         val first = sentences(grounding).firstOrNull { it.contains(name) } ?: return null
         val trimmed = capWords(first, 26)
-        val aside = ASIDES[name.length.mod(ASIDES.size)]
-        return "$trimmed $aside"
+        val aside = getString(ASIDES[name.length.mod(ASIDES.size)])
+        return getString(Res.string.model_character_gloss, trimmed, aside)
     }
 
-    private fun stopPoint(grounding: String, maxWords: Int): String {
+    private suspend fun stopPoint(grounding: String, maxWords: Int): String {
         val sents = sentences(grounding)
         val tail = sents.takeLast(2).joinToString(" ")
         return capWords(tail.ifBlank { grounding.takeLast(160) }, maxWords)
@@ -84,9 +87,9 @@ class HeuristicModel : OnDeviceModel {
 
     companion object {
         private val ASIDES = listOf(
-            "You met them once and forgot instantly. That's fine.",
-            "Don't worry, nobody remembered them either.",
-            "There'll be a quiz. Kidding. Probably.",
+            Res.string.model_gloss_aside_forgotten,
+            Res.string.model_gloss_aside_reassurance,
+            Res.string.model_gloss_aside_quiz,
         )
 
         private val STOP = setOf(
@@ -112,10 +115,10 @@ class HeuristicModel : OnDeviceModel {
                 .maxByOrNull { it.value }?.key
         }
 
-        private fun capWords(text: String, maxWords: Int): String {
+        private suspend fun capWords(text: String, maxWords: Int): String {
             val words = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
             if (words.size <= maxWords) return text.trim()
-            return words.take(maxWords).joinToString(" ").trimEnd(',', ';', ':', '—', '-') + "…"
+            return getString(Res.string.model_truncated_excerpt, words.take(maxWords).joinToString(" ").trimEnd(',', ';', ':', '—', '-'))
         }
     }
 }

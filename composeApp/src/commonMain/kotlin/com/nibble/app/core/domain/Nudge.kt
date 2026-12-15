@@ -1,5 +1,6 @@
 package com.nibble.app.core.domain
 
+import com.nibble.app.core.text.UiText
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.minus
 
@@ -8,9 +9,9 @@ data class DripSnapshot(
     val bookId: String,
     val bookTitle: String,
     val shortTitle: String,
-    val chapterLabel: String,
-    val excerpt: String,
-    val sub: String,
+    val chapterLabel: UiText,
+    val excerpt: UiText,
+    val sub: UiText,
     val secondsLeft: Int,
 )
 

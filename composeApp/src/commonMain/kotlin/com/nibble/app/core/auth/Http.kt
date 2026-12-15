@@ -12,3 +12,16 @@ data class HttpTextResponse(val status: Int, val body: String)
 class HttpUnreachable(message: String) : Exception(message)
 
 expect suspend fun httpPost(url: String, body: String, contentType: String): HttpTextResponse
+
+/** The general shape Drive needs: any method, auth headers, binary bodies both ways. */
+class HttpBytesResponse(val status: Int, val body: ByteArray) {
+    fun text(): String = body.decodeToString()
+}
+
+expect suspend fun httpRequest(
+    method: String,
+    url: String,
+    headers: Map<String, String> = emptyMap(),
+    body: ByteArray? = null,
+    contentType: String? = null,
+): HttpBytesResponse

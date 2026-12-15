@@ -41,8 +41,19 @@ A working Android app (driven end‑to‑end on an emulator), not a mock:
 - **Full-text search.** The Shelf searches inside every book (case-insensitive scan of the
   ingested chapters, snippets with the match highlighted); tapping a hit jumps the reader
   straight to that position — same canonical-position write path as everything else.
+- **Reader selection & dictionary.** Tap prose in nibble mode to focus that sentence,
+  including sentences before the current marker. Hold a word in nibble, feed, or full-chapter
+  mode for an offline definition in a popup. Lookup never moves the bookmark.
+- **Haptic feedback.** Native cues accompany selections, page turns, audio controls,
+  saved lines, confirmations and dictionary long presses. Local filters and validation
+  use the same feedback; compound actions emit once, and scrolling/background work stay quiet.
 - **Chapters list.** The reader controls sheet lists the spine; tap to jump. The current
   chapter is marked.
+- **Reading history & Undo.** Search results, saved lines, chapter selections, and history
+  returns keep the place you left. Undo restores that position and reader mode; reader
+  controls → Reading history lists previous places for the open book, newest first.
+  History survives restarts, stays on this device, and keeps at most 50 locations across
+  all books. Ordinary reading adds no entries; each book's history can be cleared.
 - **Real audio controls.** Narration speed (0.8–2×, persisted, applied mid-sentence),
   a sleep timer (10/20/30 min — pauses in place), restart-this-sentence, and real
   elapsed/remaining estimates (rate-adjusted). TTS utterances are chunked under the
@@ -61,6 +72,14 @@ A working Android app (driven end‑to‑end on an emulator), not a mock:
   back through the store, peeled in layers: controls sheet → audio → reader (records the
   session) → Reward-as-decline → non-Today tab → Today; only a true root (Today,
   onboarding start) lets the platform close the app.
+- **PDF import (Android).** Text-layer PDFs are accepted alongside EPUBs: the picker
+  takes `application/pdf`, PdfBox-Android extracts the text, and it runs through the same
+  `BookIngest` → `NibbleEngine` pipeline into nibbles. Scanned/image-only PDFs are
+  rejected with a plain message (no OCR). Drive sync carries the raw PDF bytes; the
+  download path sniffs magic bytes (`%PDF` vs `PK`) to re-parse correctly. Cost: the
+  PdfBox dependency lifts the release APK from ~2.9 MB to ~8.9 MB (Android-only).
+- **Saved lines** are grouped by book with a per-book count and (once you've kept a few)
+  an in-list search over line text and book title.
 - **EPUB covers & illustrations.** Import now extracts the real cover (EPUB3
   `properties="cover-image"`, EPUB2 `<meta name="cover">`, or name-hint fallback) and every
   inline `<img>`/`<image>` to `filesDir/book-images/<bookId>/`. Covers render on the shelf,
@@ -71,6 +90,13 @@ A working Android app (driven end‑to‑end on an emulator), not a mock:
   contentDescription. Deleting an import deletes its images. Decoding is a tiny
   expect/actual (downsampled BitmapFactory / okio + Skia) with a small cache; no image
   library dependency.
+- **Google Drive sync.** The deferred sync layer, real: each reader's OWN Drive
+  (hidden `appDataFolder`) stores their imported EPUBs + one merged `sync.json`
+  (positions/sessions/saved lines/finished). OAuth 2.0 PKCE + Drive v3 over plain REST —
+  no Google SDK; verified end-to-end against a mock of Google's APIs including a
+  factory-wipe → reconnect → full-restore test (book, cover, position, saved line all
+  came back). **Setup: see [`docs/DRIVE_SETUP.md`](docs/DRIVE_SETUP.md)** — one OAuth
+  client id to go live.
 - **Accounts (optional).** Email/password auth for the coming web app, spoken directly to
   Firebase Auth's REST surface (`identitytoolkit` + `securetoken`) so the SAME common code
   serves Android, iOS and web — no platform Firebase SDK. Sign in / create / password
@@ -78,10 +104,9 @@ A working Android app (driven end‑to‑end on an emulator), not a mock:
   are mapped to PLAIN sentences. The reader never requires an account (local-first), and
   the app's only network permission exists for this. HTTP is a ~30-line expect/actual
   (`HttpURLConnection` / `NSURLSession`); a `fetch` actual slots in with the web target.
-  **Setup:** put your Firebase project's Web API key in `AuthConfig.FIREBASE_API_KEY`
-  (enable Email/Password in Firebase console → Authentication). For local dev, point
-  `AuthConfig.EMULATOR_ORIGIN` at a Firebase Auth emulator (cleartext to `10.0.2.2` is
-  allowed via `network_security_config.xml`).
+  **Setup: see [`docs/AUTH_SETUP.md`](docs/AUTH_SETUP.md)** — where the key goes, how to
+  get it, local Firebase-emulator workflow (incl. the corp-proxy/`adb reverse` gotcha),
+  and troubleshooting.
 
 The iOS target is wired (Compose entry point + `AVSpeechSynthesizer` narrator +
 `IosPersistence`) but was not run this session.
@@ -185,8 +210,12 @@ Still stubbed (architecture is faithful, so each can be swapped in without resha
 - **Neural on‑device model (§12):** the CPU extractive engine works everywhere; a real
   LLM (Gemini Nano / MediaPipe / Apple Foundation Models) needs NPU hardware or a ~1 GB
   model download and isn't wired — the abstraction and fallback are.
-- **Persistence backend:** a JSON snapshot rather than SQLDelight (real, survives restart;
-  not transactional).
+- ~~Persistence backend~~ **Done: Room (KMP).** Schema + DAOs in commonMain; framework
+  SQLite on Android, the OS's sqlite3 on iOS (no bundled libs). Tables split by change
+  rate — a position change is one upsert, sessions are insert-only, and an imported
+  book's text is written once at import instead of on every save. Saves are
+  transactional. Legacy `nibble_state.json` migrates into the DB on first launch
+  (then archived as `.bak`); `PersistedState` remains the store↔persistence carrier.
 - **Buddy/social (the deferred sync layer):** fake data omitted rather than faked.
 - **Smaller:** iOS Live Activity; licensed catalog / network fetch; hands‑free
   activity‑recognition auto‑detect; EPUB cover‑image extraction; localization of the

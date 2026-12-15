@@ -32,6 +32,40 @@ class EpubParserTest {
         "OEBPS/images/pic1.png" to byteArrayOf(4, 5, 6),
     )
 
+    private val metadataLabels = BookMetadataLabels(
+        unknownAuthor = "Unknown",
+        importedBy = { "Imported · $it" },
+        chapterTitle = { "Chapter $it" },
+        shortTitle = { "$it…" },
+    )
+
+    private fun parse(
+        entries: Map<String, ByteArray>,
+        fallbackTitle: String,
+        saveImage: (String, ByteArray) -> String? = { _, _ -> null },
+    ): Book = EpubParser.parse(entries, fallbackTitle, metadataLabels, saveImage)
+
+    @Test
+    fun missingMetadataUsesPlatformProvidedLabels() {
+        val input = entries().toMutableMap()
+        input["OEBPS/content.opf"] = input.getValue("OEBPS/content.opf").decodeToString()
+            .replace("<dc:creator>A. Author</dc:creator>", "").encodeToByteArray()
+        input["OEBPS/text/ch1.xhtml"] = input.getValue("OEBPS/text/ch1.xhtml").decodeToString()
+            .replace("<h1>One</h1>", "").encodeToByteArray()
+        val labels = metadataLabels.copy(
+            unknownAuthor = "Author placeholder",
+            importedBy = { "Import placeholder · $it" },
+            chapterTitle = { "Chapter placeholder · $it" },
+        )
+
+        val book = EpubParser.parse(input, "fallback", labels)
+
+        assertEquals("Author placeholder", book.author)
+        assertEquals("Import placeholder · Author placeholder", book.blurb)
+        assertEquals("Chapter placeholder · 1", book.spine.single().title)
+        assertTrue(book.spine.single().plainText.contains(para1))
+    }
+
     private class Sink {
         val saved = LinkedHashMap<String, ByteArray>()
         val fn: (String, ByteArray) -> String? = { name, bytes -> saved[name] = bytes; "/fake/$name" }
@@ -40,7 +74,7 @@ class EpubParserTest {
     @Test
     fun coverIsResolvedFromEpub2Meta() {
         val sink = Sink()
-        val book = EpubParser.parse(entries(), "fallback", sink.fn)
+        val book = parse(entries(), "fallback", sink.fn)
         assertTrue(book.coverPath!!.startsWith("/fake/import-") && book.coverPath!!.endsWith(".jpg"))
         assertTrue(sink.saved.values.any { it.contentEquals(byteArrayOf(1, 2, 3)) })
     }
@@ -48,7 +82,7 @@ class EpubParserTest {
     @Test
     fun coverIsResolvedFromEpub3Properties() {
         val sink = Sink()
-        val book = EpubParser.parse(
+        val book = parse(
             entries(
                 opfExtra = "",
                 coverItem = """<item id="ci" href="images/cover.jpg" media-type="image/jpeg" properties="cover-image"/>""",
@@ -61,7 +95,7 @@ class EpubParserTest {
     @Test
     fun inlineImageBecomesAnAnchorAtItsParagraphBoundary() {
         val sink = Sink()
-        val book = EpubParser.parse(entries(), "fallback", sink.fn)
+        val book = parse(entries(), "fallback", sink.fn)
         val ch = book.spine.single()
         assertTrue(!ch.plainText.contains("NIBIMG"), "token residue in text")
         val anchor = ch.images.single()
@@ -76,7 +110,7 @@ class EpubParserTest {
     fun repeatedImagesAreStoredOnceButAnchoredTwice() {
         val sink = Sink()
         val body = "<p>$para1</p><img src=\"../images/pic1.png\"/><p>$para2</p><img src=\"../images/pic1.png\"/><p>$para3</p>"
-        val book = EpubParser.parse(entries(chapterBody = body), "fallback", sink.fn)
+        val book = parse(entries(chapterBody = body), "fallback", sink.fn)
         val ch = book.spine.single()
         assertEquals(2, ch.images.size)
         assertEquals(ch.images[0].path, ch.images[1].path)
@@ -86,7 +120,7 @@ class EpubParserTest {
 
     @Test
     fun withoutASinkTheBookIsTextOnlyAndClean() {
-        val book = EpubParser.parse(entries(), "fallback")
+        val book = parse(entries(), "fallback")
         assertNull(book.coverPath)
         val ch = book.spine.single()
         assertTrue(ch.images.isEmpty())
@@ -97,7 +131,7 @@ class EpubParserTest {
     @Test
     fun sentencesStillTileTheChapterAroundAnchors() {
         val sink = Sink()
-        val book = EpubParser.parse(entries(), "fallback", sink.fn)
+        val book = parse(entries(), "fallback", sink.fn)
         val text = book.spine.single().plainText
         val sentences = NibbleEngine.splitSentences(text)
         // Contiguity: concatenating every sentence range reproduces the chapter exactly.

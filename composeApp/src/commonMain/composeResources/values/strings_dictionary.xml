@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dictionary_loading">Looking it up…</string>
+    <string name="dictionary_not_found_detail">Not in the dictionary. It may be a name, an archaic form, or a typo.</string>
+    <string name="dictionary_failed_detail">The offline dictionary couldn&apos;t be read. Try the lookup again.</string>
+    <string name="dictionary_example">“%1$s”</string>
+    <string name="dictionary_sense_number">%1$d</string>
+</resources>

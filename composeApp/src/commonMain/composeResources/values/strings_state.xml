@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="state_drive_not_connected">Google Drive wasn&apos;t connected.</string>
+    <string name="state_google_cancelled">Google sign-in was cancelled.</string>
+    <string name="state_google_identity_missing">Google didn&apos;t return an identity token. Try again.</string>
+    <string name="state_google_failed">Google sign-in failed.</string>
+    <string name="state_drive_signin_failed">Google Drive sign-in failed.</string>
+    <string name="state_checking_drive">Checking Drive…</string>
+    <string name="state_uploading">Uploading %1$s…</string>
+    <string name="state_downloading">Downloading %1$s…</string>
+    <string name="state_saving_position">Saving your place…</string>
+    <string name="state_synced">Synced</string>
+    <string name="state_sync_separator">&#32;·&#32;</string>
+    <string name="state_sync_failed">Sync failed. Try again.</string>
+    <string name="state_credentials_required">Enter an email and a password.</string>
+    <string name="state_auth_failed">Something went wrong. Try again.</string>
+    <string name="state_email_required">Enter your email first.</string>
+    <string name="state_reset_sent">Reset email sent. Check your inbox.</string>
+    <string name="state_reset_failed">Couldn&apos;t send the reset email.</string>
+    <plurals name="state_books_uploaded">
+        <item quantity="one">%1$d book up</item>
+        <item quantity="other">%1$d books up</item>
+    </plurals>
+    <plurals name="state_books_downloaded">
+        <item quantity="one">%1$d book down</item>
+        <item quantity="other">%1$d books down</item>
+    </plurals>
+    <plurals name="state_lines_kept">
+        <item quantity="one">%1$d line kept</item>
+        <item quantity="other">%1$d lines kept</item>
+    </plurals>
+    <string name="state_chapter_label">Ch. %1$d</string>
+    <string name="state_book_excerpt">“%1$s”</string>
+    <string name="state_drip_remaining">%1$s, Ch. %2$d — %3$d:%4$s of reading left</string>
+</resources>

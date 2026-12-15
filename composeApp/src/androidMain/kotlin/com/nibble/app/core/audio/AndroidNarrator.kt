@@ -2,6 +2,7 @@ package com.nibble.app.core.audio
 
 import android.content.Context
 import android.content.Intent
+import com.nibble.app.R
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.StateFlow
 
@@ -11,10 +12,11 @@ import kotlinx.coroutines.flow.StateFlow
  */
 class AndroidNarrator(private val context: Context) : Narrator {
 
+    override val playback: StateFlow<NarrationPlayback> = NarrationBus.playback
     override val state: StateFlow<NarratorState> = NarrationBus.state
     override val spokenChar: StateFlow<Int> = NarrationBus.spokenChar
 
-    private var nowTitle = "Nibble"
+    private var nowTitle = context.getString(R.string.app_name)
     private var nowBook = ""
 
     override fun setNowPlaying(title: String, bookId: String) {
@@ -22,8 +24,9 @@ class AndroidNarrator(private val context: Context) : Narrator {
         nowBook = bookId
     }
 
-    override fun speak(text: String, fromChar: Int, rate: Float) {
+    override fun speak(text: String, fromChar: Int, rate: Float, requestId: String) {
         val i = Intent(context, NarrationService::class.java).setAction(NarrationService.ACTION_SPEAK)
+            .putExtra(NarrationService.EX_REQUEST_ID, requestId)
             .putExtra(NarrationService.EX_TEXT, text)
             .putExtra(NarrationService.EX_FROM, fromChar)
             .putExtra(NarrationService.EX_RATE, rate)

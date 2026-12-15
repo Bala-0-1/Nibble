@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="badge_first_nibble">First nibble</string>
+    <string name="badge_night_owl">Night owl · %1$d×</string>
+    <string name="badge_early_bird">Early bird · %1$d×</string>
+    <string name="badge_chapter_sits">Sat through a chapter · %1$d×</string>
+    <string name="badge_words_one_thousand">1,000 words eaten</string>
+    <string name="badge_words_ten_thousand">10,000 words eaten</string>
+    <string name="badge_words_fifty_thousand">50,000 words eaten</string>
+    <string name="badge_words_one_hundred_thousand">100,000 words eaten</string>
+    <plurals name="badge_finished_books">
+        <item quantity="one">Finished a book</item>
+        <item quantity="other">Finished %1$d books</item>
+    </plurals>
+    <plurals name="badge_longest_streak">
+        <item quantity="one">Longest streak · %1$d day</item>
+        <item quantity="other">Longest streak · %1$d days</item>
+    </plurals>
+</resources>

@@ -8,6 +8,12 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.kotlinSerialization)
+    alias(libs.plugins.room)
+    alias(libs.plugins.ksp)
+}
+
+room {
+    schemaDirectory("$projectDir/schemas")
 }
 
 kotlin {
@@ -44,6 +50,10 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.datetime)
             implementation(libs.okio)
+            // Room KMP: schema + DAOs live in commonMain; platform SQLite drivers
+            // (framework on Android, the OS's sqlite3 on iOS) keep the APK lean.
+            implementation(libs.androidx.room.runtime)
+            implementation(libs.androidx.sqlite.framework)
         }
         androidMain.dependencies {
             implementation(compose.uiTooling)
@@ -53,12 +63,22 @@ kotlin {
             implementation(libs.androidx.media)
             implementation(libs.androidx.glance.appwidget)
             implementation(libs.androidx.glance.material3)
+            // PDF text extraction (Android-only; text-layer PDFs → nibbles).
+            implementation(libs.pdfbox.android)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
         }
     }
+}
+
+dependencies {
+    // Room's KSP processor runs once per target that compiles the schema.
+    add("kspAndroid", libs.androidx.room.compiler)
+    add("kspIosX64", libs.androidx.room.compiler)
+    add("kspIosArm64", libs.androidx.room.compiler)
+    add("kspIosSimulatorArm64", libs.androidx.room.compiler)
 }
 
 compose.resources {

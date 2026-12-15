@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_title">Reading history</string>
+    <string name="history_close">Close reading history</string>
+    <string name="history_open">Open reading history</string>
+    <string name="history_controls_detail">Return to places you left before a jump.</string>
+    <string name="history_book_detail">Previous places in %1$s, newest first.</string>
+    <string name="history_empty">No jumps yet. Search results, saved lines and chapter selections leave a place here.</string>
+    <string name="history_return">Return here</string>
+    <string name="history_return_action">Return to this place</string>
+    <string name="history_chapter_fallback">Chapter %1$d</string>
+    <string name="history_excerpt_unavailable">No text preview available.</string>
+    <string name="history_excerpt_truncated">%1$s…</string>
+    <string name="history_reason_search">Before a search jump</string>
+    <string name="history_reason_saved_line">Before a saved-line jump</string>
+    <string name="history_reason_chapter">Before a chapter jump</string>
+    <string name="history_reason_history">Before a history return</string>
+    <string name="history_clear">Clear this book&apos;s history</string>
+    <string name="history_clear_title">Clear this book&apos;s history?</string>
+    <string name="history_clear_message">Remove saved jump locations for %1$s? Your current place and reading progress stay as they are.</string>
+    <string name="history_clear_confirm">Clear history</string>
+    <string name="history_clear_cancel">Keep history</string>
+    <string name="history_jump_notice">Moved to a new place.</string>
+    <string name="history_undo">Undo</string>
+    <string name="history_dismiss_undo">Dismiss jump undo</string>
+</resources>

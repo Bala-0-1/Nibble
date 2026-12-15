@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="error_auth_offline">Couldn&apos;t reach the server. Check your connection and try again.</string>
+    <string name="error_auth_email_exists">That email already has an account. Sign in instead.</string>
+    <string name="error_auth_credentials">Email or password didn&apos;t match.</string>
+    <string name="error_auth_email">That doesn&apos;t look like an email address.</string>
+    <string name="error_auth_password">Passwords need at least 6 characters.</string>
+    <string name="error_auth_attempts">Too many attempts. Wait a few minutes and try again.</string>
+    <string name="error_auth_disabled">This account has been disabled.</string>
+    <string name="error_auth_google_disabled">Google sign-in isn&apos;t switched on for this app yet.</string>
+    <string name="error_auth_expired">Your session expired. Sign in again.</string>
+    <string name="error_auth_sign_in">Something went wrong signing you in. Try again.</string>
+    <string name="error_auth_unconfigured">Accounts aren&apos;t set up in this build.</string>
+    <string name="error_drive_offline">Couldn&apos;t reach Google. Check your connection and try again.</string>
+    <string name="error_drive_missing_token">Google&apos;s reply was missing the token.</string>
+    <string name="error_drive_offline_access">Google didn&apos;t grant offline access. Try connecting again.</string>
+    <string name="error_drive_signed_out">Google signed you out. Connect Drive again.</string>
+    <string name="error_drive_declined">You declined the Drive permission.</string>
+    <string name="error_drive_sign_in">Google Drive sign-in failed. Try again.</string>
+    <string name="error_drive_not_connected">Drive isn&apos;t connected.</string>
+    <string name="error_drive_api_disabled">Google Drive API isn&apos;t enabled on your Google Cloud project yet. Enable it (APIs &amp; Services → Library → Google Drive API) and try again.</string>
+    <string name="error_drive_permission">Nibble wasn&apos;t granted the Drive permission. Disconnect and connect again, and tap Allow.</string>
+    <string name="error_drive_full">Your Google Drive is full. Free up space and try again.</string>
+    <string name="error_drive_refused">Google Drive refused the request</string>
+    <string name="error_drive_permission_denied">permission denied</string>
+    <string name="error_drive_hiccup_status">Google Drive hiccupped (%1$d)</string>
+    <string name="error_drive_hiccup">Google Drive hiccupped (%1$d). Try again.</string>
+    <string name="error_retry">Try again.</string>
+    <string name="error_import_open">Couldn&apos;t open the file.</string>
+    <string name="error_import_copy_protected">This file is copy-protected.</string>
+    <string name="error_import_pdf_unreadable">This PDF has no readable text.</string>
+    <string name="error_import_unsupported">Couldn&apos;t open this file. Use an unprotected EPUB or a text PDF.</string>
+    <string name="error_import_pdf_scanned">This PDF has no text to read — it may be scanned images. Nibble needs a text PDF.</string>
+    <string name="error_colon_separator">:&#32;</string>
+    <string name="error_sentence_separator">.&#32;</string>
+</resources>

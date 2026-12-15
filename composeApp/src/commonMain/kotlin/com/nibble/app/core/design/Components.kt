@@ -1,11 +1,13 @@
 package com.nibble.app.core.design
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +17,9 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,35 +31,51 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.TextLayoutResult
+import com.nibble.app.core.text.TextWord
+import com.nibble.app.core.text.wordAt
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import com.nibble.app.resources.*
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.pluralStringResource
 
 /** Flat tap with no ripple — the design uses hard-edge press, not elevation/ripple. */
 @Composable
 fun Modifier.tap(enabled: Boolean = true, onClick: () -> Unit): Modifier {
     val src = remember { MutableInteractionSource() }
-    return this.clickable(interactionSource = src, indication = null, enabled = enabled, onClick = onClick)
+    return this.clickable(interactionSource = src, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
 }
 
 // ---- Buttons ------------------------------------------------------------------
 
-/**
- * The one action affordance (§3). Solid clay with a 4dp hard bottom edge (clayPress);
- * pressing collapses the edge to 0 and translates the face down 4dp. No ripple.
- */
+/** Flat clay action with press feedback; grows to fit wrapped or scaled text. */
 @Composable
 fun ClayButton(
     text: String,
@@ -64,67 +84,57 @@ fun ClayButton(
     enabled: Boolean = true,
     leading: ImageVector? = null,
     trailing: ImageVector? = null,
-    faceHeight: Int = 54,
-    fontSize: Int = 16,
+    faceHeight: Dp = ComponentDimens.buttonHeight,
+    fontSize: TextUnit = ComponentTypography.button,
 ) {
     val c = LocalNibbleColors.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val target = if (pressed && enabled) 4.dp else 0.dp
-    val animated by animateDpAsState(target)
-    val down = if (com.nibble.app.LocalReduceMotion.current) target else animated
-    val shape = RoundedCornerShape(14.dp)
-    val face = if (enabled) c.clay else c.rule
-    val edge = if (enabled) c.clayPress else c.rule
-
+    val shape = RoundedCornerShape(ComponentDimens.buttonRadius)
+    val face = when {
+        !enabled -> c.rule
+        pressed -> if (c.isDark) c.clay.copy(alpha = ComponentColors.pressedDarkAlpha) else c.clayPress
+        else -> c.clay
+    }
+    val foreground = if (enabled) c.onClay else c.inkMuted
     Box(
         modifier
-            .height((faceHeight + 4).dp)
+            .heightIn(min = faceHeight.coerceAtLeast(Dimens.touchMin))
             .clip(shape)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick),
+            .background(face)
+            .clickable(
+                interactionSource = interaction, indication = null,
+                enabled = enabled, role = Role.Button, onClick = onClick,
+            )
+            .padding(horizontal = ComponentDimens.buttonHorizontalPadding, vertical = ComponentDimens.buttonVerticalPadding),
+        contentAlignment = Alignment.Center,
     ) {
-        // Hard bottom edge — its visible height collapses on press.
-        Box(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .height(4.dp - down)
-                .background(edge),
-        )
-        // The face, translated down as the edge collapses.
-        Box(
-            Modifier.align(Alignment.TopCenter).fillMaxWidth()
-                .offset(y = down)
-                .height(faceHeight.dp)
-                .clip(shape)
-                .background(face),
-            contentAlignment = Alignment.Center,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ComponentDimens.buttonIconGap, Alignment.CenterHorizontally),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (leading != null) Icon(leading, null, tint = c.onClay, modifier = Modifier.size(18.dp))
-                Text(
-                    text,
-                    color = c.onClay,
-                    fontSize = fontSize.sp,
-                    fontWeight = FontWeight.Bold,
-                    style = LocalNibbleType.current.body,
-                )
-                if (trailing != null) Icon(trailing, null, tint = c.onClay, modifier = Modifier.size(16.dp))
-            }
+            if (leading != null) Icon(leading, null, tint = foreground, modifier = Modifier.size(ComponentDimens.buttonLeadingIcon))
+            Text(
+                text, color = foreground, fontSize = fontSize,
+                fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                style = LocalNibbleType.current.body,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (trailing != null) Icon(trailing, null, tint = foreground, modifier = Modifier.size(ComponentDimens.buttonTrailingIcon))
         }
     }
 }
 
-/** Text-only decline action, ≥44dp target (§4). */
+/** Text-only secondary action with a 48dp minimum target. */
 @Composable
 fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = LocalNibbleColors.current
     Box(
-        modifier.fillMaxWidth().defaultMinSize(minHeight = 44.dp).tap(onClick = onClick),
+        modifier.fillMaxWidth().defaultMinSize(minHeight = Dimens.touchMin).tap(onClick = onClick)
+            .padding(horizontal = ComponentDimens.quietHorizontalPadding, vertical = ComponentDimens.quietVerticalPadding),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = c.inkFaint, fontSize = 13.5.sp, style = LocalNibbleType.current.body)
+        Text(text, color = c.inkMuted, fontSize = ComponentTypography.quietButton, textAlign = TextAlign.Center, style = LocalNibbleType.current.body)
     }
 }
 
@@ -136,18 +146,18 @@ enum class CardTone { Paper, Ink, Moss }
 fun PaperCard(
     modifier: Modifier = Modifier,
     tone: CardTone = CardTone.Paper,
-    radius: Int = 15,
+    radius: Dp = Radii.card,
     content: @Composable () -> Unit,
 ) {
     val c = LocalNibbleColors.current
-    val shape = RoundedCornerShape(radius.dp)
+    val shape = RoundedCornerShape(radius)
     val bg = when (tone) {
         CardTone.Paper -> c.card
         CardTone.Ink -> c.ink
         CardTone.Moss -> c.moss
     }
     val base = Modifier.clip(shape).background(bg)
-    val bordered = if (tone == CardTone.Paper) base.border(1.dp, c.rule, shape) else base
+    val bordered = if (tone == CardTone.Paper) base.border(ComponentDimens.border, c.rule, shape) else base
     Box(modifier.then(bordered)) { content() }
 }
 
@@ -168,31 +178,31 @@ fun BookCover(
     if (image != null) {
         androidx.compose.foundation.Image(
             bitmap = image,
-            contentDescription = "Cover of $title",
+            contentDescription = stringResource(Res.string.common_cover_description, title),
             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            modifier = modifier.aspectRatio(3f / 4f).clip(RoundedCornerShape(12.dp)),
+            modifier = modifier.aspectRatio(ComponentDimens.bookCoverAspectRatio).clip(RoundedCornerShape(ComponentDimens.coverRadius)),
         )
         return
     }
     Column(
         modifier
-            .aspectRatio(3f / 4f)
-            .clip(RoundedCornerShape(12.dp))
+            .aspectRatio(ComponentDimens.bookCoverAspectRatio)
+            .clip(RoundedCornerShape(ComponentDimens.coverRadius))
             .background(ground)
-            .padding(15.dp),
+            .padding(ComponentDimens.coverPadding),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Box(Modifier.width(26.dp).height(3.dp).background(accent))
+        Box(Modifier.width(ComponentDimens.coverRuleWidth).height(ComponentDimens.coverRuleHeight).background(accent))
         Column {
             Text(
                 title, color = onColor,
-                style = LocalNibbleType.current.title.copy(fontSize = 19.sp, lineHeight = 21.sp),
+                style = LocalNibbleType.current.title.copy(fontSize = ComponentTypography.coverTitle, lineHeight = ComponentTypography.coverTitleLineHeight),
             )
             if (author != null) {
                 Text(
-                    author.uppercase(), color = onColor.copy(alpha = 0.7f),
-                    fontSize = 10.5.sp, letterSpacing = 0.06.em, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(top = 7.dp),
+                    author.uppercase(), color = onColor.copy(alpha = ComponentColors.coverAuthorAlpha),
+                    fontSize = ComponentTypography.coverAuthor, letterSpacing = ComponentTypography.coverAuthorTracking, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(top = ComponentDimens.coverAuthorGap),
                     style = LocalNibbleType.current.label,
                 )
             }
@@ -225,15 +235,26 @@ fun NibbleProgressBar(total: Int, current: Int, modifier: Modifier = Modifier, w
     // Show a window of pills centred loosely on the current index.
     val start = (current - 2).coerceIn(0, (total - window).coerceAtLeast(0))
     val end = (start + window).coerceAtMost(total)
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+    val progressLabel = if (total > 0) stringResource(Res.string.common_nibble_position, (current + 1).coerceIn(1, total), total)
+        else stringResource(Res.string.common_no_nibbles)
+    Row(
+        modifier.semantics {
+            progressBarRangeInfo = ProgressBarRangeInfo(
+                (current + 1).coerceIn(0, total.coerceAtLeast(0)).toFloat(),
+                0f..total.coerceAtLeast(1).toFloat(),
+            )
+            stateDescription = progressLabel
+        },
+        horizontalArrangement = Arrangement.spacedBy(ComponentDimens.progressGap), verticalAlignment = Alignment.CenterVertically,
+    ) {
         for (i in start until end) {
             val isCurrent = i == current
             val done = i <= current
             Box(
                 Modifier
-                    .width(if (isCurrent) 30.dp else 16.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
+                    .width(if (isCurrent) ComponentDimens.progressActiveWidth else ComponentDimens.progressWidth)
+                    .height(ComponentDimens.progressHeight)
+                    .clip(RoundedCornerShape(ComponentDimens.progressRadius))
                     .background(if (done) c.clay else c.rule),
             )
         }
@@ -245,16 +266,18 @@ fun NibbleProgressBar(total: Int, current: Int, modifier: Modifier = Modifier, w
 @Composable
 fun StreakPill(count: Int, modifier: Modifier = Modifier) {
     val c = LocalNibbleColors.current
+    val streakLabel = pluralStringResource(Res.plurals.common_reading_streak, count, count)
     Row(
         modifier
-            .clip(RoundedCornerShape(99.dp))
+            .clearAndSetSemantics { contentDescription = streakLabel }
+            .clip(RoundedCornerShape(ComponentDimens.pillRadius))
             .background(c.moss)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+            .padding(horizontal = ComponentDimens.streakHorizontalPadding, vertical = ComponentDimens.streakVerticalPadding),
+        horizontalArrangement = Arrangement.spacedBy(ComponentDimens.streakIconGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Filled.LocalFireDepartment, null, tint = c.mossLeaf, modifier = Modifier.size(14.dp))
-        Text("$count", color = c.onMoss, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Icon(Icons.Filled.LocalFireDepartment, null, tint = c.mossLeaf, modifier = Modifier.size(ComponentDimens.streakIcon))
+        Text(count.toString(), color = c.onMoss, fontSize = ComponentTypography.streakCount, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -269,29 +292,37 @@ fun SegmentedControl(
     modifier: Modifier = Modifier,
 ) {
     val c = LocalNibbleColors.current
-    val trackBg = if (c.isDark) Color(0xFF1A1613) else Color(0xFFEBE3D3)
+    val trackBg = if (c.isDark) ComponentColors.segmentedTrackDark else ComponentColors.segmentedTrackLight
     Row(
         modifier
-            .clip(RoundedCornerShape(13.dp))
+            .selectableGroup()
+            .height(IntrinsicSize.Min)
+            .clip(RoundedCornerShape(ComponentDimens.segmentedRadius))
             .background(trackBg)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+            .padding(ComponentDimens.segmentedPadding),
+        horizontalArrangement = Arrangement.spacedBy(ComponentDimens.segmentedGap),
     ) {
         options.forEachIndexed { i, label ->
             val selected = i == selectedIndex
             Box(
-                Modifier.weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
+                Modifier.weight(1f).fillMaxHeight()
+                    .defaultMinSize(minHeight = Dimens.touchMin)
+                    .clip(RoundedCornerShape(ComponentDimens.segmentRadius))
                     .background(if (selected) c.ink else Color.Transparent)
-                    .tap { onSelect(i) }
-                    .padding(vertical = 11.dp),
+                    .selectable(
+                        selected = selected, role = Role.RadioButton,
+                        interactionSource = remember { MutableInteractionSource() }, indication = null,
+                        onClick = { onSelect(i) },
+                    )
+                    .padding(horizontal = ComponentDimens.segmentHorizontalPadding, vertical = ComponentDimens.segmentVerticalPadding),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     label,
                     color = if (selected) c.paper else c.inkMuted,
-                    fontSize = 13.5.sp,
+                    fontSize = ComponentTypography.segmentedLabel,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                    textAlign = TextAlign.Center,
                 )
             }
         }
@@ -315,25 +346,34 @@ fun NibbleBottomBar(
         modifier
             .fillMaxWidth()
             .background(c.card)
-            .padding(top = 8.dp, start = 16.dp, end = 16.dp, bottom = 4.dp),
+            .selectableGroup()
+            .padding(top = ComponentDimens.bottomBarTopPadding, start = ComponentDimens.bottomBarHorizontalPadding, end = ComponentDimens.bottomBarHorizontalPadding, bottom = ComponentDimens.bottomBarBottomPadding),
     ) {
         destinations.forEachIndexed { i, dest ->
             val selected = i == selectedIndex
             val tint = if (selected) c.clay else c.inkFaint
             Column(
-                Modifier.weight(1f).defaultMinSize(minHeight = 50.dp).tap { onSelect(i) },
+                Modifier.weight(1f).defaultMinSize(minHeight = ComponentDimens.bottomTabHeight)
+                    .clip(RoundedCornerShape(ComponentDimens.bottomTabRadius))
+                    .background(if (selected) c.clayWash else Color.Transparent)
+                    .selectable(
+                        selected = selected, role = Role.Tab,
+                        interactionSource = remember { MutableInteractionSource() }, indication = null,
+                        onClick = { onSelect(i) },
+                    )
+                    .padding(horizontal = ComponentDimens.bottomTabHorizontalPadding, vertical = ComponentDimens.bottomTabVerticalPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
                 if (brandFirst && i == 0) {
-                    CookieIcon(tint, Modifier.size(21.dp))
+                    CookieIcon(tint, Modifier.size(ComponentDimens.bottomTabIcon))
                 } else {
-                    Icon(dest.icon, null, tint = tint, modifier = Modifier.size(21.dp))
+                    Icon(dest.icon, null, tint = tint, modifier = Modifier.size(ComponentDimens.bottomTabIcon))
                 }
                 Text(
-                    dest.label, color = tint, fontSize = 10.5.sp,
+                    dest.label, color = tint, fontSize = ComponentTypography.bottomTabLabel,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                    modifier = Modifier.padding(top = 3.dp),
+                    modifier = Modifier.padding(top = ComponentDimens.bottomTabLabelGap),
                 )
             }
         }
@@ -342,11 +382,7 @@ fun NibbleBottomBar(
 
 // ---- Prose --------------------------------------------------------------------
 
-/**
- * Owns the marker highlight and the dimmed tail (§6). Builds one AnnotatedString from
- * the chapter text plus three ranges: read (ink), current (marker), ahead (inkFaint).
- * Built in a remember(text, ranges), never per frame.
- */
+/** Marker and upcoming prose share the original text offsets. */
 @Composable
 fun ProseText(
     text: String,
@@ -354,23 +390,66 @@ fun ProseText(
     modifier: Modifier = Modifier,
     markerRange: IntRange? = null,
     dimFrom: Int? = null,
+    onTapOffset: ((Int) -> Unit)? = null,
+    onAdvanceSentence: (() -> Unit)? = null,
+    onWordLongPress: ((TextWord) -> Unit)? = null,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
 ) {
     val c = LocalNibbleColors.current
-    val annotated: AnnotatedString = remember(text, markerRange, dimFrom, c.isDark) {
+    val annotated: AnnotatedString = remember(text, markerRange, dimFrom, c) {
         buildAnnotatedString {
             append(text)
             markerRange?.let {
-                val s = it.first.coerceIn(0, text.length)
-                val e = (it.last + 1).coerceIn(0, text.length)
-                if (e > s) addStyle(SpanStyle(background = c.marker, color = c.ink), s, e)
+                val start = it.first.coerceIn(0, text.length)
+                val end = (it.last + 1).coerceIn(0, text.length)
+                if (end > start) addStyle(SpanStyle(background = c.marker, color = c.ink), start, end)
             }
             dimFrom?.let {
-                val s = it.coerceIn(0, text.length)
-                if (s < text.length) addStyle(SpanStyle(color = c.inkFaint), s, text.length)
+                val start = it.coerceIn(0, text.length)
+                if (start < text.length) addStyle(SpanStyle(color = c.inkFaint), start, text.length)
             }
         }
     }
-    Text(annotated, style = style, color = c.ink, modifier = modifier)
+    var layout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
+    val currentOnTap by rememberUpdatedState(onTapOffset)
+    val currentOnWordLongPress by rememberUpdatedState(onWordLongPress)
+    val gestures = if (onTapOffset != null || onWordLongPress != null) {
+        Modifier.pointerInput(text, onTapOffset != null, onWordLongPress != null) {
+            detectTapGestures(
+                onTap = if (onTapOffset == null) null else { position ->
+                    layout?.hitOffset(position)?.let { currentOnTap?.invoke(it) }
+                },
+                onLongPress = if (onWordLongPress == null) null else { position ->
+                    val offset = layout?.hitOffset(position) ?: return@detectTapGestures
+                    val word = wordAt(text, offset) ?: return@detectTapGestures
+                    currentOnWordLongPress?.invoke(word)
+                },
+            )
+        }
+    } else Modifier
+    val nextSentenceLabel = stringResource(Res.string.common_next_sentence)
+    val action = if (onAdvanceSentence != null) Modifier.semantics {
+        // Assistive activation has no touch coordinate; keep its explicit next-sentence action.
+        onClick(label = nextSentenceLabel) { onAdvanceSentence(); true }
+    } else Modifier
+    Text(
+        annotated, style = style, color = c.ink,
+        onTextLayout = { layout = it; onTextLayout?.invoke(it) },
+        modifier = modifier.then(gestures).then(action),
+    )
+}
+
+/** Ignore empty margins and resolve the glyph under the finger, rather than its nearest caret. */
+private fun TextLayoutResult.hitOffset(position: Offset): Int? {
+    if (position.y < 0 || position.y >= size.height) return null
+    val line = getLineForVerticalPosition(position.y)
+    if (position.x < getLineLeft(line) || position.x >= getLineRight(line)) return null
+    // A ligature or multi-unit grapheme can put the caret beyond several zero-width units.
+    // Scan this one line so its first, visible unit still owns the entire touched glyph.
+    for (offset in getLineStart(line) until getLineEnd(line, visibleEnd = true)) {
+        if (getBoundingBox(offset).contains(position)) return offset
+    }
+    return null
 }
 
 // ---- Recap "Who?" callout -----------------------------------------------------
@@ -378,24 +457,24 @@ fun ProseText(
 @Composable
 fun RecapCallout(lead: String, body: String, modifier: Modifier = Modifier) {
     val c = LocalNibbleColors.current
-    val bg = if (c.isDark) Color(0xFF221D18) else Color(0xFFEDE4D0)
+    val bg = if (c.isDark) ComponentColors.recapSurfaceDark else ComponentColors.recapSurfaceLight
     Row(
         modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(ComponentDimens.recapRadius))
             .background(bg)
-            .padding(13.dp),
-        horizontalArrangement = Arrangement.spacedBy(11.dp),
+            .padding(ComponentDimens.recapPadding),
+        horizontalArrangement = Arrangement.spacedBy(ComponentDimens.recapIconGap),
     ) {
         Icon(
             Icons.Filled.Lightbulb, null, tint = c.gold,
-            modifier = Modifier.size(17.dp).padding(top = 2.dp),
+            modifier = Modifier.size(ComponentDimens.recapIcon).padding(top = ComponentDimens.recapIconTopPadding),
         )
         val txt = buildAnnotatedString {
             withStyleBold(c.ink) { append(lead) }
             append(" ")
             append(body)
         }
-        Text(txt, color = c.inkMuted, style = LocalNibbleType.current.body.copy(fontSize = 13.sp, lineHeight = 20.sp))
+        Text(txt, color = c.inkMuted, style = LocalNibbleType.current.body.copy(fontSize = ComponentTypography.recap, lineHeight = ComponentTypography.recapLineHeight))
     }
 }
 
@@ -424,8 +503,8 @@ fun Kicker(text: String, modifier: Modifier = Modifier, color: Color? = null) {
 @Composable
 fun Pill(text: String, bg: Color, fg: Color, bold: Boolean = false, modifier: Modifier = Modifier) {
     Box(
-        modifier.clip(RoundedCornerShape(99.dp)).background(bg).padding(horizontal = 11.dp, vertical = 6.dp),
+        modifier.clip(RoundedCornerShape(ComponentDimens.pillRadius)).background(bg).padding(horizontal = ComponentDimens.pillHorizontalPadding, vertical = ComponentDimens.pillVerticalPadding),
     ) {
-        Text(text, color = fg, fontSize = 11.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, color = fg, fontSize = ComponentTypography.pill, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

@@ -19,13 +19,13 @@ object Catalog {
 
     val bundled = listOf(
         Meta("jekyll", "files/books/jekyll.txt", "Dr Jekyll and Mr Hyde", "Jekyll & Hyde", "R. L. Stevenson",
-            "A maid sees something out of a window. It goes badly for everyone.", 0xFF221E1A, 0xFFD9A85C, 0xFFF7F2E8),
+            "A maid sees something out of a window. It goes badly for everyone.", BookColors.jekyll.ground, BookColors.jekyll.accent, BookColors.jekyll.onCover),
         Meta("dorian", "files/books/dorian.txt", "The Picture of Dorian Gray", "Dorian Gray", "Oscar Wilde",
-            "A painter, a portrait, and a summer that refuses to end.", 0xFF3C5C4E, 0xFFBFD3C6, 0xFFF2F6F1),
+            "A painter, a portrait, and a summer that refuses to end.", BookColors.dorian.ground, BookColors.dorian.accent, BookColors.dorian.onCover),
         Meta("timemachine", "files/books/timemachine.txt", "The Time Machine", "The Time Machine", "H. G. Wells",
-            "A dinner party, a small brass machine, and an argument about time.", 0xFFA96A4E, 0xFFF6ECE4, 0xFFF6ECE4),
+            "A dinner party, a small brass machine, and an argument about time.", BookColors.timeMachine.ground, BookColors.timeMachine.accent, BookColors.timeMachine.onCover),
         Meta("metamorphosis", "files/books/metamorphosis.txt", "The Metamorphosis", "The Metamorphosis", "Franz Kafka",
-            "A man wakes up as something else entirely. His family adjusts, slowly.", 0xFFEFE6D2, 0xFF221E1A, 0xFF221E1A),
+            "A man wakes up as something else entirely. His family adjusts, slowly.", BookColors.metamorphosis.ground, BookColors.metamorphosis.accent, BookColors.metamorphosis.onCover),
     )
 
     suspend fun ingestAll(): List<Book> = bundled.mapNotNull { meta ->

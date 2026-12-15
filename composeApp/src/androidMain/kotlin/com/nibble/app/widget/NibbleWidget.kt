@@ -4,9 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.action.clickable
@@ -25,7 +22,12 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import com.nibble.app.R
 import com.nibble.app.core.data.WidgetData
+import com.nibble.app.core.design.AccountColors
+import com.nibble.app.core.design.AccountDimens
+import com.nibble.app.core.design.AccountTypography
+import com.nibble.app.core.design.NibbleLightColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -36,7 +38,7 @@ import java.io.File
 class NibbleWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val data = readWidgetData(context)
-        provideContent { WidgetContent(data) }
+        provideContent { WidgetContent(data, context) }
     }
 }
 
@@ -52,34 +54,34 @@ private fun readWidgetData(context: Context): WidgetData? = runCatching {
 }.getOrNull()
 
 @Composable
-private fun WidgetContent(data: WidgetData?) {
-    val onBg = ColorProvider(Color(0xFFF7F2E8))
-    val muted = ColorProvider(Color(0xFFB3A99A))
-    val gold = ColorProvider(Color(0xFFD9A85C))
+private fun WidgetContent(data: WidgetData?, context: Context) {
+    val onBg = ColorProvider(NibbleLightColors.paper)
+    val muted = ColorProvider(AccountColors.widgetMuted)
+    val gold = ColorProvider(NibbleLightColors.gold)
     val uri = Uri.parse("nibble://read/${data?.bookId ?: "jekyll"}")
     Column(
         GlanceModifier.fillMaxSize()
-            .background(Color(0xFF221E1A))
-            .padding(14.dp)
+            .background(NibbleLightColors.ink)
+            .padding(AccountDimens.widgetInset)
             .clickable(actionStartActivity(Intent(Intent.ACTION_VIEW, uri))),
     ) {
-        Text("TODAY'S NIBBLE", style = TextStyle(color = gold, fontSize = 11.sp, fontWeight = FontWeight.Bold))
-        Spacer(GlanceModifier.height(6.dp))
+        Text(context.getString(R.string.widget_today), style = TextStyle(color = gold, fontSize = AccountTypography.widgetLabel, fontWeight = FontWeight.Bold))
+        Spacer(GlanceModifier.height(AccountDimens.widgetContentGap))
         Text(
-            data?.chapter ?: "Open Nibble",
-            style = TextStyle(color = onBg, fontSize = 15.sp, fontWeight = FontWeight.Bold),
+            data?.chapter ?: context.getString(R.string.widget_open),
+            style = TextStyle(color = onBg, fontSize = AccountTypography.widgetHeading, fontWeight = FontWeight.Bold),
             maxLines = 1,
         )
-        Spacer(GlanceModifier.height(6.dp))
+        Spacer(GlanceModifier.height(AccountDimens.widgetContentGap))
         Text(
-            data?.excerpt ?: "Pick a book and start a two-minute nibble.",
-            style = TextStyle(color = muted, fontSize = 13.sp),
+            data?.excerpt ?: context.getString(R.string.widget_empty),
+            style = TextStyle(color = muted, fontSize = AccountTypography.widgetExcerpt),
             maxLines = 3,
         )
-        Spacer(GlanceModifier.height(8.dp))
+        Spacer(GlanceModifier.height(AccountDimens.widgetFooterGap))
         Text(
-            if (data != null) "${data.minutesLeft} min left · ${data.title}" else "",
-            style = TextStyle(color = gold, fontSize = 11.sp),
+            if (data != null) context.getString(R.string.widget_remaining, data.minutesLeft, data.title) else "",
+            style = TextStyle(color = gold, fontSize = AccountTypography.widgetLabel),
             maxLines = 1,
         )
     }

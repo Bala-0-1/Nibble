@@ -24,7 +24,7 @@ object Stats {
 
     /** Consecutive days (≥60s each) ending today or yesterday; otherwise the streak is broken. */
     fun streak(sessions: List<Session>): Int {
-        val days = sessions.filter { it.activeSeconds >= 60 }.map { dateOf(it) }.toSortedSet()
+        val days = sessions.filter { it.activeSeconds >= 60 }.map { dateOf(it) }.distinct().sorted()
         if (days.isEmpty()) return 0
         val today = Time.today()
         val last = days.last()
@@ -37,7 +37,7 @@ object Stats {
 
     /** The longest run of consecutive days (≥60s each) anywhere in history, not just now. */
     fun longestStreak(sessions: List<Session>): Int {
-        val days = sessions.filter { it.activeSeconds >= 60 }.map { dateOf(it) }.toSortedSet()
+        val days = sessions.filter { it.activeSeconds >= 60 }.map { dateOf(it) }.distinct().sorted()
         var best = 0
         var run = 0
         var prev: LocalDate? = null
@@ -92,9 +92,4 @@ object Stats {
         return slot
     }
 
-    fun formatDuration(seconds: Int): String {
-        val h = seconds / 3600
-        val m = (seconds % 3600) / 60
-        return if (h > 0) "${h}h ${m}m" else "${m}m"
-    }
 }

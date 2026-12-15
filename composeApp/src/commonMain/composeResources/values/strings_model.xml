@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_no_introduction">No introduction found for %1$s.</string>
+    <string name="model_getting_started">You&apos;re just getting started.</string>
+    <string name="model_gloss_aside_forgotten">You met them once and forgot instantly. That&apos;s fine.</string>
+    <string name="model_gloss_aside_reassurance">Don&apos;t worry, nobody remembered them either.</string>
+    <string name="model_gloss_aside_quiz">There&apos;ll be a quiz. Kidding. Probably.</string>
+    <string name="model_character_gloss">%1$s %2$s</string>
+    <string name="model_truncated_excerpt">%1$s…</string>
+</resources>

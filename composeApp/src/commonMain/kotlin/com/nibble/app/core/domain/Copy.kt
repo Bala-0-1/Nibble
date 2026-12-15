@@ -1,5 +1,8 @@
 package com.nibble.app.core.domain
 
+import com.nibble.app.resources.*
+import org.jetbrains.compose.resources.StringResource
+
 /**
  * Copy as typed data, not string literals scattered through composables (§11).
  * Tone.DRY lines punch at the behaviour, never the person. Tone.PLAIN never jokes
@@ -10,72 +13,72 @@ enum class Tone { DRY, PLAIN }
 data class Line(
     val key: String,
     val tone: Tone,
-    val dry: String,
-    val neutral: String,
+    val dry: StringResource,
+    val neutral: StringResource,
 ) {
-    fun resolve(voice: Voice): String =
+    fun resource(voice: Voice): StringResource =
         if (voice == Voice.NEUTRAL || tone == Tone.PLAIN) neutral else dry
 }
 
 object Copy {
-    val onboardingTitle = "How cooked is your attention span?"
+    val onboardingTitle = Res.string.copy_onboarding_title
     val onboardingSub = Line(
         "onboarding.sub", Tone.DRY,
-        dry = "Be honest. We can see your screen time anyway.",
-        neutral = "A quick question to size your first reading session.",
+        dry = Res.string.copy_onboarding_sub_dry,
+        neutral = Res.string.copy_onboarding_sub_neutral,
     )
-    val prescription = "Roughly one scroll of a feed you won't remember."
+    val prescription = Res.string.copy_prescription
 
-    val pickTitle = "Pick one. Just one."
+    val pickTitle = Res.string.copy_pick_title
     val pickSub = Line(
         "pick.sub", Tone.DRY,
-        dry = "Choosing five books is how you ended up reading zero.",
-        neutral = "Start with a single book. You can add more later.",
+        dry = Res.string.copy_pick_sub_dry,
+        neutral = Res.string.copy_pick_sub_neutral,
     )
 
-    val rewardTitle = "Nibble down."
+    val rewardTitle = Res.string.copy_reward_title
     val rewardPraise = Line(
         "reward.praise", Tone.DRY,
-        dry = "%s of sustained attention. Genuinely impressive. Low bar, but impressive.",
-        neutral = "%s of reading. Nicely done.",
+        dry = Res.string.copy_reward_praise_dry,
+        neutral = Res.string.copy_reward_praise_neutral,
     )
     val declineMore = Line(
         "reward.decline", Tone.DRY,
-        dry = "No, I have important scrolling to do",
-        neutral = "Not now",
+        dry = Res.string.copy_decline_more_dry,
+        neutral = Res.string.copy_decline_more_neutral,
     )
-    val oneMore = "One more? It's 2 minutes"
+    val oneMore = Res.string.copy_one_more
 
-    val statsTitle = "Damage report"
+    val statsTitle = Res.string.copy_stats_title
     val statsStreakBoast = Line(
         "stats.streak", Tone.DRY,
-        dry = "Officially longer than your last gym membership.",
-        neutral = "Your longest run so far.",
+        dry = Res.string.copy_stats_streak_boast_dry,
+        neutral = Res.string.copy_stats_streak_boast_neutral,
     )
     val screenTimeSaved = Line(
         "stats.saved", Tone.DRY,
-        dry = "Same thing, really",
-        neutral = "Time not spent on a screen",
+        dry = Res.string.copy_screen_time_saved_dry,
+        neutral = Res.string.copy_screen_time_saved_neutral,
     )
 
     val streakNudge = Line(
         "nudge.streak", Tone.DRY,
-        dry = "No pressure. Well — some pressure.",
-        neutral = "A short session keeps your streak alive.",
+        dry = Res.string.copy_streak_nudge_dry,
+        neutral = Res.string.copy_streak_nudge_neutral,
     )
-    val letItGo = "Let it go"
-    val catchMeUp = "Catch me up"
+    val letItGo = Res.string.copy_let_it_go
+    val catchMeUp = Res.string.copy_catch_me_up
 
     // PLAIN — never funny at someone who is stuck.
     val importDrm = Line(
         "error.drm", Tone.PLAIN,
-        dry = "This file is copy-protected and can't be opened.",
-        neutral = "This file is copy-protected and can't be opened.",
+        dry = Res.string.copy_import_drm_dry,
+        neutral = Res.string.copy_import_drm_dry,
     )
 
     /** A neutral, non-graphic stop-point summary for the reward screen. */
     val whereYouStopped =
-        "A quiet lane, a courteous stranger, and a cane that answers for its owner. By morning the whole city will be talking."
-    val nextTeaser = "Next: the morning after"
-    val whoGloss = "Carew is the polite old gentleman from chapter two. You met him for one paragraph and forgot instantly. That's fine."
+        Res.string.copy_where_you_stopped
+    val nextTeaser = Res.string.copy_next_teaser
+    val whoGloss = Res.string.copy_who_gloss
 }
