@@ -23,10 +23,21 @@ data class Book(
     val spine: List<SpineItem>,
     /** Extracted cover image on disk (EPUB imports); null = typographic cover. */
     val coverPath: String? = null,
+    /**
+     * How this book is READ. [BookFormat.TEXT] (the default) flows through the nibble
+     * reader — stats, narration, tap-to-define, AI recaps. [BookFormat.PDF] opens in the
+     * native page viewer instead (rendered pages + search + select/copy); those text-only
+     * features don't apply. Defaulted so books persisted before this field deserialize as TEXT.
+     */
+    val format: BookFormat = BookFormat.TEXT,
 )
 
 @Serializable
 enum class BookSource { CATALOG, IMPORT }
+
+/** Reading surface for a book — see [Book.format]. */
+@Serializable
+enum class BookFormat { TEXT, PDF }
 
 /** One chapter document, stripped to plain text with paragraph boundaries preserved. */
 @Serializable
@@ -125,3 +136,12 @@ enum class Voice { DRY, NEUTRAL }
 /** Theme selection (§3). SUNSET auto-switches to dark after 20:00 local (fallback). */
 @Serializable
 enum class ThemeChoice { SYSTEM, LIGHT, DARK, SUNSET }
+
+/**
+ * Reading-text colour. Independent of the theme: each mode resolves to a light-on-dark
+ * or dark-on-light ink in [com.nibble.app.core.design.ReaderColors.ink]. CREAM (a soft,
+ * low-glare off-white / warm dark) is the default — easier on the eyes for long study
+ * sessions than the full-contrast CRISP.
+ */
+@Serializable
+enum class ReaderInk { CREAM, CRISP, SEPIA, GREY }

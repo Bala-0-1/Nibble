@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- PdfActivity's host theme. androidx.pdf's viewer chrome is built from Material
+         Components (search field, slider, snackbar, FAB), which require a Material3
+         ancestor; DayNight gives the Drive-like light/dark the pages are shown in.
+         The rest of the app is Compose under its framework theme and is untouched. -->
+    <style name="Theme.Nibble.Pdf" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Map Material3's colour roles onto Nibble's paper/ink/clay palette (colours.xml
+             + its -night variant) so the viewer's chrome — toolbar, search field, slider,
+             selection menu — reads as Nibble, not stock Material purple. PdfActivity also
+             pins the day/night mode to the app's current theme choice. -->
+        <item name="colorPrimary">@color/nibble_clay</item>
+        <item name="colorOnPrimary">@color/nibble_on_clay</item>
+        <item name="colorSecondary">@color/nibble_clay</item>
+        <item name="colorOnSecondary">@color/nibble_on_clay</item>
+        <item name="android:colorBackground">@color/nibble_paper</item>
+        <item name="colorSurface">@color/nibble_card</item>
+        <item name="colorOnSurface">@color/nibble_ink</item>
+        <item name="colorSurfaceVariant">@color/nibble_paper</item>
+        <item name="colorOnSurfaceVariant">@color/nibble_ink_muted</item>
+        <item name="colorOutline">@color/nibble_rule</item>
+        <item name="android:statusBarColor">@color/nibble_card</item>
+        <item name="android:navigationBarColor">@color/nibble_card</item>
+    </style>
+</resources>

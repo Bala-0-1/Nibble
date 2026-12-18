@@ -8,6 +8,7 @@ import com.nibble.app.core.text.textResource
 import com.nibble.app.resources.*
 import com.nibble.app.core.domain.Book
 import com.nibble.app.core.domain.BookColors
+import com.nibble.app.core.domain.BookFormat
 import com.nibble.app.core.domain.BookIngest
 import com.nibble.app.core.domain.BookSource
 import com.nibble.app.core.domain.SpineItem
@@ -71,6 +72,35 @@ object AndroidPdf {
             coverGround = palette.ground, coverAccent = palette.accent, onCover = palette.onCover,
             blurb = context.getString(R.string.import_pdf_label),
             spine = spine,
+        )
+    }
+
+    /**
+     * Build a [BookFormat.PDF] book that opens in the native page viewer instead of the
+     * nibble reader. Unlike [parseBytes] this does NOT require a text layer, so scanned /
+     * image-only PDFs are importable too — the whole point of the visual viewer. We read
+     * only lightweight metadata (title) for the shelf; the raw bytes (saved verbatim by the
+     * caller) are what the viewer actually renders. The spine is a single placeholder item
+     * so shelf/segmentation math stays well-defined; its text is never shown.
+     */
+    fun parseVisualBytes(context: Context, raw: ByteArray, fallbackName: String? = null): Book {
+        ensureInit(context)
+        val metaTitle = runCatching {
+            PDDocument.load(raw).use { it.documentInformation?.title?.takeIf { t -> t.isNotBlank() } }
+        }.getOrNull()
+        val title = (metaTitle ?: fallbackName ?: context.getString(R.string.import_pdf_label)).trim()
+        val id = "import-" + title.hashCode().absoluteValue.toString(36)
+        val palette = PALETTES[title.hashCode().absoluteValue % PALETTES.size]
+        return Book(
+            id = id,
+            title = title,
+            shortTitle = if (title.length > 22) context.getString(R.string.import_short_title, title.take(20).trim()) else title,
+            author = context.getString(R.string.import_pdf_label),
+            source = BookSource.IMPORT,
+            coverGround = palette.ground, coverAccent = palette.accent, onCover = palette.onCover,
+            blurb = context.getString(R.string.import_pdf_label),
+            spine = listOf(SpineItem(0, title, title)),
+            format = BookFormat.PDF,
         )
     }
 

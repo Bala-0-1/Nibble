@@ -185,4 +185,6 @@
         <item quantity="one">%1$d word read</item>
         <item quantity="other">%1$d words read</item>
     </plurals>
+    <string name="shelf_format_pdf">PDF</string>
+    <string name="shelf_format_epub">EPUB</string>
 </resources>

@@ -47,6 +47,8 @@ data class PrefsEntity(
     @ColumnInfo(defaultValue = "[]") val syncedBookIdsJson: String = "[]",
     // v4: bounded reading navigation history, local to this device
     @ColumnInfo(defaultValue = "'[]'") val readingHistoryJson: String = "[]",
+    // v6: reader ink (reading-text colour) mode; backfills existing rows as CREAM
+    @ColumnInfo(defaultValue = "CREAM") val readerInk: String = "CREAM",
 )
 
 @Entity(tableName = "positions")
@@ -96,6 +98,8 @@ data class ImportedBookEntity(
     val onCover: Long,
     val blurb: String,
     val coverPath: String?,
+    /** BookFormat name; v5. SQL default backfills existing rows as TEXT on the 4→5 auto-migration. */
+    @ColumnInfo(defaultValue = "TEXT") val format: String = "TEXT",
 )
 
 @Entity(tableName = "imported_chapters", primaryKeys = ["bookId", "idx"])
@@ -156,6 +160,9 @@ interface NibbleDao {
 
     // ---- imported books: written once at import, deleted on removal ----
     @Upsert suspend fun upsertImportedBook(book: ImportedBookEntity)
+    /** One-time mimetype backfill: promote a mis-labelled TEXT row to its real format. */
+    @Query("UPDATE imported_books SET format = :format WHERE id = :id")
+    suspend fun updateImportedBookFormat(id: String, format: String)
     @Upsert suspend fun upsertChapters(chapters: List<ImportedChapterEntity>)
     @Query("DELETE FROM imported_chapters WHERE bookId = :bookId") suspend fun deleteChapters(bookId: String)
     @Query("DELETE FROM imported_books WHERE id = :bookId") suspend fun deleteImportedBook(bookId: String)
@@ -180,12 +187,14 @@ interface NibbleDao {
         SavedLineEntity::class, FinishedBookEntity::class, AiCacheEntity::class,
         ImportedBookEntity::class, ImportedChapterEntity::class,
     ],
-    version = 4,
+    version = 6,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6),
     ],
 )
 @ConstructedBy(NibbleDbConstructor::class)

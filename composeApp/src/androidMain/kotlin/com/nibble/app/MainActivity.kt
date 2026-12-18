@@ -42,6 +42,22 @@ class MainActivity : ComponentActivity() {
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) postDripNow()
     }
+    // The native PDF viewer (separate Activity) hands back reading time + liked quotes on
+    // close; fold them into the store so PDFs feed stats and saved lines like EPUBs do.
+    private val pdfViewer = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val data = result.data ?: return@registerForActivityResult
+        val store = handle?.store ?: return@registerForActivityResult
+        val bookId = data.getStringExtra(com.nibble.app.feature.pdf.PdfActivity.RESULT_BOOK_ID) ?: return@registerForActivityResult
+        val seconds = data.getIntExtra(com.nibble.app.feature.pdf.PdfActivity.RESULT_SECONDS, 0)
+        if (seconds > 0) store.onEvent(Event.RecordPdfSession(bookId, seconds))
+        data.getStringArrayListExtra(com.nibble.app.feature.pdf.PdfActivity.RESULT_LIKES)?.forEach { entry ->
+            val tab = entry.indexOf('\t')
+            if (tab > 0) {
+                val page = entry.substring(0, tab).toIntOrNull() ?: 0
+                store.onEvent(Event.SavePdfQuote(bookId, page, entry.substring(tab + 1)))
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         narrator = AndroidNarrator(this)
@@ -64,10 +80,16 @@ class MainActivity : ComponentActivity() {
                     runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                 },
                 epubFromBytes = { bytes ->
-                    // A synced file can be an EPUB or a PDF; dispatch on the magic bytes.
-                    if (isPdf(bytes)) AndroidPdf.parseBytes(applicationContext, bytes)
-                    else AndroidEpub.parseBytes(applicationContext, bytes)
+                    // A synced file can be an EPUB or a PDF; dispatch on the magic bytes. On
+                    // API 28+ a PDF becomes a visual book (native viewer); older devices keep
+                    // the text-extraction path so nothing is dropped. Mirrors importUri().
+                    when {
+                        isPdf(bytes) && supportsPdfViewer() -> AndroidPdf.parseVisualBytes(applicationContext, bytes)
+                        isPdf(bytes) -> AndroidPdf.parseBytes(applicationContext, bytes)
+                        else -> AndroidEpub.parseBytes(applicationContext, bytes)
+                    }
                 },
+                onOpenPdf = { bookId -> openPdf(bookId) },
                 onSyncEvent = { event -> showSync(event) },
                 dictionary = com.nibble.app.core.dict.AndroidDictionary(applicationContext),
                 onReaderActive = { active ->
@@ -192,8 +214,14 @@ class MainActivity : ComponentActivity() {
                         if (c.moveToFirst()) c.getString(0) else null
                     }
                 }.getOrNull()?.substringBeforeLast('.')
-                val book = if (isPdf(bytes)) AndroidPdf.parseBytes(applicationContext, bytes, name)
-                else AndroidEpub.parseBytes(applicationContext, bytes, name ?: getString(R.string.import_book_fallback))
+                val book = when {
+                    // Drive-like native viewer for PDFs on API 28+ — scanned PDFs included,
+                    // since this path needs no text layer. Older devices fall back to text
+                    // extraction (nibble reader), so no device loses PDF import.
+                    isPdf(bytes) && supportsPdfViewer() -> AndroidPdf.parseVisualBytes(applicationContext, bytes, name)
+                    isPdf(bytes) -> AndroidPdf.parseBytes(applicationContext, bytes, name)
+                    else -> AndroidEpub.parseBytes(applicationContext, bytes, name ?: getString(R.string.import_book_fallback))
+                }
                 // Keep the untouched source so Drive sync can upload it verbatim.
                 persistence.saveEpubCopy(book.id, bytes)
                 runOnUiThread { store.onEvent(Event.ImportBook(book)) }
@@ -206,6 +234,29 @@ class MainActivity : ComponentActivity() {
             }
         }.start()
     }
+
+    /** Opens a [com.nibble.app.core.domain.BookFormat.PDF] book in the native page viewer. */
+    private fun openPdf(bookId: String) {
+        val state = handle?.store?.state?.value
+        val title = state?.books?.firstOrNull { it.id == bookId }?.title
+        val dark = state?.theme?.let { resolvePdfDark(it) } ?: false
+        pdfViewer.launch(com.nibble.app.feature.pdf.PdfActivity.intent(this, bookId, title, dark))
+    }
+
+    /** The app's effective day/night for the PDF viewer, resolved the same way App.kt does
+     *  so the viewer matches the user's Light/Dark/Sunset choice, not just the OS setting. */
+    private fun resolvePdfDark(theme: com.nibble.app.core.domain.ThemeChoice): Boolean = when (theme) {
+        com.nibble.app.core.domain.ThemeChoice.LIGHT -> false
+        com.nibble.app.core.domain.ThemeChoice.DARK -> true
+        com.nibble.app.core.domain.ThemeChoice.SUNSET ->
+            com.nibble.app.core.domain.Time.hour().let { it >= 20 || it < 7 }
+        com.nibble.app.core.domain.ThemeChoice.SYSTEM ->
+            (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+    }
+
+    /** androidx.pdf's floor is API 28; below it, PDFs stay on the text-extraction path. */
+    private fun supportsPdfViewer(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
 
     /** PDFs begin with "%PDF"; EPUBs (zip) begin with "PK". */
     private fun isPdf(bytes: ByteArray): Boolean =

@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- App floor stays API 26. androidx.pdf declares minSdk 28; we force-merge it and gate
+         every PDF-viewer entry point behind an API 28+ runtime check (imports build a PDF
+         book only on 28+, and PdfActivity is reached only from such a book), so pdf classes
+         are never touched on 26–27 — those devices keep the text-extraction PDF path. -->
+    <uses-sdk tools:overrideLibrary="androidx.pdf, androidx.pdf.core, androidx.pdf.viewer.fragment, androidx.pdf.document.service" />
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -40,6 +47,26 @@
                 <data android:scheme="com.nibble.app" />
             </intent-filter>
         </activity>
+
+        <!-- Native PDF viewer (Drive-like). Separate AppCompat/Material3-themed host so the
+             Compose app's framework theme is untouched. Launched internally by book id. -->
+        <activity
+            android:name="com.nibble.app.feature.pdf.PdfActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Nibble.Pdf"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density|uiMode"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Serves the verbatim imported PDF (filesDir/epubs) to the viewer's renderer. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <service
             android:name="com.nibble.app.core.audio.NarrationService"

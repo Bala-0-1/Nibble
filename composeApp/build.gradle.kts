@@ -65,6 +65,16 @@ kotlin {
             implementation(libs.androidx.glance.material3)
             // PDF text extraction (Android-only; text-layer PDFs → nibbles).
             implementation(libs.pdfbox.android)
+            // Native PDF viewer (Jetpack, Drive-derived): rendered pages + search +
+            // select/copy. API 28+; gated at runtime, with text extraction as the fallback.
+            // The fragment carries the full Drive-like chrome; it needs an AppCompat-themed
+            // host, so PdfActivity (and only it) is an AppCompatActivity.
+            implementation(libs.androidx.pdf.viewer)
+            implementation(libs.androidx.pdf.viewer.fragment)
+            implementation(libs.androidx.appcompat)
+            // pdf-viewer's chrome (search box, slider, snackbar, FAB) is built from Material
+            // Components, so PdfActivity's host theme must descend from Theme.Material3.
+            implementation(libs.android.material)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
@@ -90,6 +100,10 @@ compose.resources {
 android {
     namespace = "com.nibble.app"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
+    // androidx.pdf (beta01) requires compiling against SDK extension level 19+. The
+    // android-36 base is only ext 17; the android-36.1 minor platform carries ext 20,
+    // so compile against that (installed as platforms/android-36.1).
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "com.nibble.app"

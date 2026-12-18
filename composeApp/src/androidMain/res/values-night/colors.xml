@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Nibble paper/ink palette (dark). Mirrors NibbleDarkColors. -->
+    <color name="nibble_paper">#14110F</color>
+    <color name="nibble_card">#1F1B17</color>
+    <color name="nibble_ink">#F4ECDD</color>
+    <color name="nibble_ink_muted">#A39684</color>
+    <color name="nibble_rule">#332C24</color>
+    <color name="nibble_clay">#C97A56</color>
+    <color name="nibble_on_clay">#1A120C</color>
+</resources>

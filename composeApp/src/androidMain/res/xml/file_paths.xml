@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Original imported files (EPUB/PDF) live in filesDir/epubs; the native PDF viewer's
+         sandboxed renderer reads the PDF back through this content provider. -->
+    <files-path name="epubs" path="epubs/" />
+</paths>

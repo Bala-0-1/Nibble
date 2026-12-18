@@ -1,4 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#F7F2E8</color>
+
+    <!-- Nibble paper/ink palette (light). Mirrors NibbleColors so the native PDF viewer
+         reads as part of the app, not a stock Material surface. Dark values are in
+         values-night/colors.xml. -->
+    <color name="nibble_paper">#F7F2E8</color>
+    <color name="nibble_card">#FFFCF6</color>
+    <color name="nibble_ink">#221E1A</color>
+    <color name="nibble_ink_muted">#756B5E</color>
+    <color name="nibble_rule">#E6DCCA</color>
+    <color name="nibble_clay">#A85732</color>
+    <color name="nibble_on_clay">#FFF7F0</color>
 </resources>

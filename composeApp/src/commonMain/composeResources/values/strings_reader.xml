@@ -28,6 +28,13 @@
     <string name="reader_up_next">UP NEXT</string>
     <string name="reader_saved">♥ Saved</string>
     <string name="reader_save_line_short">♡ Save line</string>
+    <!-- Drive-style text selection action menu -->
+    <string name="selection_copy">Copy</string>
+    <string name="selection_define">Define</string>
+    <string name="selection_like">Like</string>
+    <string name="selection_liked">Liked</string>
+    <string name="selection_handle_start">Selection start handle</string>
+    <string name="selection_handle_end">Selection end handle</string>
     <string name="reader_who_hide">Hide who&apos;s who</string>
     <string name="reader_who_prompt">Who&apos;s this?</string>
     <string name="reader_previous_nibble">Previous nibble</string>
@@ -40,6 +47,11 @@
     <string name="reader_font_sample">A</string>
     <string name="reader_text_size_description">Reading text size</string>
     <string name="reader_text_size_percent">%1$d percent</string>
+    <string name="reader_text_colour">Text colour</string>
+    <string name="reader_ink_cream">Cream</string>
+    <string name="reader_ink_crisp">Crisp</string>
+    <string name="reader_ink_sepia">Sepia</string>
+    <string name="reader_ink_grey">Grey</string>
     <string name="reader_mode">Mode</string>
     <string name="reader_mode_nibbles">Nibbles</string>
     <string name="reader_mode_chapter">Full chapter</string>

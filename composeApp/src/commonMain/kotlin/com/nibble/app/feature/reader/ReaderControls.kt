@@ -60,6 +60,7 @@ import com.nibble.app.core.design.Dimens
 import com.nibble.app.core.design.ReaderColors
 import com.nibble.app.core.design.ReaderDimens
 import com.nibble.app.core.design.ReaderTypography
+import com.nibble.app.core.domain.ReaderInk
 import com.nibble.app.core.domain.ReaderMode
 import com.nibble.app.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -136,6 +137,40 @@ fun ReaderControlsSheet(state: AppState, onEvent: (Event) -> Unit) {
                     },
                 )
                 Text(stringResource(Res.string.reader_font_sample), style = type.title.copy(fontSize = ReaderTypography.largeTextPreviewSize), color = c.ink)
+            }
+            Spacer(Modifier.size(ReaderDimens.contentGap))
+
+            // Reading-text colour — swatches read against the live paper so the choice is literal.
+            Kicker(stringResource(Res.string.reader_text_colour))
+            Spacer(Modifier.size(ReaderDimens.selectedChapterDotSize))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ReaderDimens.textSizePreviewGap)) {
+                ReaderInk.entries.forEach { mode ->
+                    val selected = state.readerInk == mode
+                    val label = when (mode) {
+                        ReaderInk.CREAM -> stringResource(Res.string.reader_ink_cream)
+                        ReaderInk.CRISP -> stringResource(Res.string.reader_ink_crisp)
+                        ReaderInk.SEPIA -> stringResource(Res.string.reader_ink_sepia)
+                        ReaderInk.GREY -> stringResource(Res.string.reader_ink_grey)
+                    }
+                    Column(
+                        Modifier.weight(1f)
+                            .clip(RoundedCornerShape(ReaderDimens.controlsCardCornerRadius))
+                            .background(if (selected) c.clayWash else c.paperSunk)
+                            .semantics { this.selected = selected }
+                            .tap { if (!selected) { onEvent(Event.SetReaderInk(mode)); haptics(HapticCue.SELECTION) } }
+                            .padding(vertical = ReaderDimens.chapterRowVerticalPadding),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(ReaderDimens.selectedChapterDotSize),
+                    ) {
+                        Box(
+                            Modifier.size(ReaderDimens.handoffBadgeSize).clip(CircleShape).background(c.paper),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("Aa", style = type.title.copy(fontSize = ReaderTypography.smallTextPreviewSize), color = ReaderColors.ink(mode, c))
+                        }
+                        Text(label, style = type.label, color = if (selected) c.ink else c.inkMuted, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                    }
+                }
             }
             Spacer(Modifier.size(ReaderDimens.contentGap))
 

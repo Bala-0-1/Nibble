@@ -79,11 +79,14 @@ import com.nibble.app.LocalShareText
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
 
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import com.nibble.app.resources.Res
 import com.nibble.app.resources.home_abandoned_heading
+import com.nibble.app.resources.shelf_format_pdf
+import com.nibble.app.resources.shelf_format_epub
 import com.nibble.app.resources.home_catch_up
 import com.nibble.app.resources.home_chapter_label
 import com.nibble.app.resources.home_drip_action
@@ -541,7 +544,19 @@ fun ShelfScreen(state: AppState, onEvent: (Event) -> Unit) {
                     modifier = Modifier.width(LibraryDimens.shelfCoverWidth).height(LibraryDimens.shelfCoverHeight).clip(RoundedCornerShape(LibraryDimens.shelfCoverRadius)),
                 )
                 Column(Modifier.weight(1f)) {
-                    Text(b.shortTitle, color = c.ink, fontSize = LibraryTypography.bookTitle, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LibraryDimens.listItemGap)) {
+                        Text(
+                            b.shortTitle, color = c.ink, fontSize = LibraryTypography.bookTitle, fontWeight = FontWeight.Bold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                        )
+                        // Which reader a book opens in — PDFs go to the native page viewer,
+                        // everything else (EPUB/text) to the nibble reader.
+                        val formatLabel = stringResource(
+                            if (b.format == com.nibble.app.core.domain.BookFormat.PDF) Res.string.shelf_format_pdf
+                            else Res.string.shelf_format_epub,
+                        )
+                        com.nibble.app.core.design.Pill(formatLabel, bg = c.paperSunk, fg = c.inkMuted)
+                    }
                     Text(b.author, color = c.inkFaint, fontSize = LibraryTypography.bookMetadata)
                     val meta = when {
                         finished -> pluralStringResource(Res.plurals.shelf_book_finished, total, total)

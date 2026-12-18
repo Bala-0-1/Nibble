@@ -1,6 +1,7 @@
 package com.nibble.app.feature.reader
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,8 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -44,7 +43,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -70,6 +72,7 @@ import com.nibble.app.core.design.ReaderTypography
 import com.nibble.app.core.domain.ReaderMode
 import com.nibble.app.core.dict.WordSelection
 import com.nibble.app.core.text.TextWord
+import com.nibble.app.core.text.wordAt
 import com.nibble.app.core.text.readingTextSlice
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -132,6 +135,44 @@ private fun mmss(totalSeconds: Int): String {
     return stringResource(Res.string.reader_time_mmss, m, s.toString().padStart(2, '0'))
 }
 
+/** Floating action pill shown above a live text selection: Copy · Define · Like. */
+@Composable
+private fun SelectionMenu(saved: Boolean, onCopy: () -> Unit, onDefine: () -> Unit, onLike: () -> Unit) {
+    val c = LocalNibbleColors.current
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(c.card)
+            .border(1.dp, c.rule, RoundedCornerShape(12.dp))
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SelectionMenuItem(stringResource(Res.string.selection_copy), c.ink, onCopy)
+        SelectionMenuDivider()
+        SelectionMenuItem(stringResource(Res.string.selection_define), c.ink, onDefine)
+        SelectionMenuDivider()
+        SelectionMenuItem(
+            if (saved) stringResource(Res.string.selection_liked) else stringResource(Res.string.selection_like),
+            if (saved) c.clay else c.ink, onLike,
+        )
+    }
+}
+
+@Composable
+private fun SelectionMenuItem(label: String, color: Color, onClick: () -> Unit) {
+    val type = LocalNibbleType.current
+    Text(
+        label, color = color, style = type.kicker,
+        modifier = Modifier.clip(RoundedCornerShape(8.dp)).tap { onClick() }.padding(horizontal = 12.dp, vertical = 10.dp),
+    )
+}
+
+@Composable
+private fun SelectionMenuDivider() {
+    val c = LocalNibbleColors.current
+    Box(Modifier.size(width = 1.dp, height = 18.dp).background(c.rule))
+}
+
 /** An anchored illustration: full width, alt text as caption and for screen readers. */
 @Composable
 private fun Illustration(anchor: com.nibble.app.core.domain.ImageAnchor, modifier: Modifier = Modifier) {
@@ -171,16 +212,15 @@ private fun NibbleView(
     val nibbleDescription = stringResource(Res.string.reader_nibble_description, nib.index + 1, total, text)
     val beatsRel = nib.beats.map { (it.first - slice.startChar).coerceAtLeast(0)..(it.last - slice.startChar).coerceAtMost(text.length - 1) }
     val cb = r.currentBeat.coerceIn(0, (beatsRel.size - 1).coerceAtLeast(0))
-    val marker = beatsRel.getOrNull(cb)
-    val dimFrom = marker?.let { it.last + 1 }
 
     val remainingFrac = 1f - (cb + 1f) / beatsRel.size.coerceAtLeast(1)
     val secondsLeft = (nib.wordCount * remainingFrac / state.wpm.coerceAtLeast(1) * 60f).toInt().coerceAtLeast(0)
-    // Heart state for the beat under the marker — saved lines are keyed by beat start (§10).
-    val beatAbs = nib.beats.getOrNull(cb)
-    val lineSaved = beatAbs != null && state.isLineSaved(r.bookId, nib.spineIndex, beatAbs.first)
     val scroll = rememberScrollState()
     LaunchedEffect(r.bookId, nib.index, r.navigationRevision) { scroll.scrollTo(0) }
+
+    // Drive-style free selection — local to this nibble, cleared whenever the nibble changes.
+    val clipboard = LocalClipboardManager.current
+    var selection by remember(r.bookId, nib.index, r.navigationRevision) { mutableStateOf<IntRange?>(null) }
 
     Column(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)
@@ -193,17 +233,10 @@ private fun NibbleView(
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 NibbleProgressBar(total = total, current = nib.index, window = 3)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(Dimens.touchMin).tap { onEvent(Event.SaveCurrentLine) }, contentAlignment = Alignment.Center) {
-                    Icon(
-                        if (lineSaved) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                        if (lineSaved) stringResource(Res.string.reader_unsave_line) else stringResource(Res.string.reader_save_line),
-                        tint = if (lineSaved) c.clay else c.inkFaint, modifier = Modifier.size(ReaderDimens.toolbarIconSize),
-                    )
-                }
-                Box(Modifier.size(Dimens.touchMin).tap { onEvent(Event.OpenControls) }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Tune, stringResource(Res.string.reader_controls_title), tint = c.inkFaint, modifier = Modifier.size(ReaderDimens.toolbarIconSize))
-                }
+            // Saving a line now lives on the long-press selection menu (Copy / Define / Like),
+            // so the toolbar keeps only Close and the reading controls.
+            Box(Modifier.size(Dimens.touchMin).tap { onEvent(Event.OpenControls) }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Tune, stringResource(Res.string.reader_controls_title), tint = c.inkFaint, modifier = Modifier.size(ReaderDimens.toolbarIconSize))
             }
         }
         Spacer(Modifier.size(Dimens.sectionGap))
@@ -219,11 +252,41 @@ private fun NibbleView(
                 ProseText(
                     text = text,
                     style = type.prose.copy(fontSize = ReaderTypography.proseSize * state.textScale, lineHeight = ReaderTypography.proseLineHeight * state.textScale),
-                    markerRange = marker,
-                    dimFrom = dimFrom,
+                    textColor = com.nibble.app.core.design.ReaderColors.ink(state.readerInk, c),
+                    // Neither a tap highlight nor upcoming-text dimming — the reader keeps their
+                    // own place. Only the long-press drag selection is highlighted now.
                     onTapOffset = { onEvent(Event.SelectBeat(r.bookId, nib.index, slice.startChar + it, r.navigationRevision)) },
                     onAdvanceSentence = { onEvent(Event.TapAdvanceBeat) },
-                    onWordLongPress = { defineWordAt(state, onEvent, nib.spineIndex, slice.startChar, it) },
+                    // Long-press now opens a draggable selection (Copy / Define / Like) instead of
+                    // jumping straight to a definition — Define still lives on the selection menu.
+                    selection = selection,
+                    onSelectionChange = { selection = it },
+                    selectionMenu = selection?.let { sel ->
+                        {
+                            val startAbs = slice.startChar + sel.first
+                            val selText = text.substring(
+                                sel.first.coerceIn(0, text.length),
+                                (sel.last + 1).coerceIn(0, text.length),
+                            )
+                            val saved = state.isLineSaved(r.bookId, nib.spineIndex, startAbs)
+                            SelectionMenu(
+                                saved = saved,
+                                onCopy = { clipboard.setText(AnnotatedString(selText)); selection = null },
+                                onDefine = {
+                                    val w = wordAt(text, sel.first) ?: wordAt(text, sel.first + 1)
+                                    if (w != null) defineWordAt(state, onEvent, nib.spineIndex, slice.startChar, w)
+                                    selection = null
+                                },
+                                onLike = {
+                                    onEvent(Event.SaveSelection(
+                                        r.bookId, nib.spineIndex, startAbs,
+                                        slice.startChar + sel.last + 1, selText,
+                                    ))
+                                    selection = null
+                                },
+                            )
+                        }
+                    },
                     // Screen readers get the whole nibble as one block with its position (§13).
                     modifier = Modifier.fillMaxWidth()
                         .semantics(mergeDescendants = true) { contentDescription = nibbleDescription },
@@ -310,6 +373,7 @@ private fun ChapterView(
                 images = chapterImages,
                 initialCharOffset = pos?.charOffset ?: 0,
                 textScale = state.textScale,
+                inkColor = com.nibble.app.core.design.ReaderColors.ink(state.readerInk, c),
                 onScroll = { onEvent(Event.ScrollTo(it, r.navigationRevision)) },
                 onWordLongPress = { word, start -> defineWordAt(state, onEvent, pos?.spineIndex ?: 0, start, word) },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -337,6 +401,7 @@ private fun ChapterContent(
     images: List<com.nibble.app.core.domain.ImageAnchor>,
     initialCharOffset: Int,
     textScale: Float,
+    inkColor: androidx.compose.ui.graphics.Color,
     onScroll: (Int) -> Unit,
     onWordLongPress: (TextWord, Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -389,6 +454,7 @@ private fun ChapterContent(
             ProseText(
                 text,
                 style = type.prose.copy(fontSize = ReaderTypography.chapterProseSize * textScale, lineHeight = ReaderTypography.chapterProseLineHeight * textScale),
+                textColor = inkColor,
                 onWordLongPress = { onWordLongPress(it, start) },
                 onTextLayout = { layouts[index] = it },
                 modifier = Modifier.padding(bottom = Dimens.sectionGap).onGloballyPositioned {
@@ -438,6 +504,7 @@ private fun FeedView(state: AppState, onEvent: (Event) -> Unit, chapterText: Str
                 ProseText(
                     text = focusedText.text,
                     style = type.prose.copy(fontSize = ReaderTypography.proseSize * state.textScale, lineHeight = ReaderTypography.proseLineHeight * state.textScale),
+                    textColor = com.nibble.app.core.design.ReaderColors.ink(state.readerInk, c),
                     onWordLongPress = { defineWordAt(state, onEvent, nib.spineIndex, focusedText.startChar, it) },
                     modifier = Modifier.fillMaxWidth(),
                 )

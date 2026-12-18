@@ -15,6 +15,7 @@ import com.nibble.app.core.domain.Book
 import com.nibble.app.core.domain.BookSource
 import com.nibble.app.core.domain.ImageAnchor
 import com.nibble.app.core.domain.PositionSource
+import com.nibble.app.core.domain.ReaderInk
 import com.nibble.app.core.domain.ReaderMode
 import com.nibble.app.core.domain.ReadingHistoryEntry
 import com.nibble.app.core.domain.ReadingPosition
@@ -77,6 +78,7 @@ data class PersistedState(
     val theme: ThemeChoice = ThemeChoice.SYSTEM,
     val voice: Voice = Voice.DRY,
     val textScale: Float = 1f,
+    val readerInk: ReaderInk = ReaderInk.CREAM,
     val nagEnabled: Boolean = true,
     val wpm: Int = 220,
     val importedBooks: List<Book> = emptyList(),
@@ -120,6 +122,8 @@ open class RoomPersistence(
                 source = BookSource.IMPORT,
                 coverGround = b.coverGround, coverAccent = b.coverAccent, onCover = b.onCover,
                 blurb = b.blurb, coverPath = b.coverPath,
+                format = runCatching { com.nibble.app.core.domain.BookFormat.valueOf(b.format) }
+                    .getOrDefault(com.nibble.app.core.domain.BookFormat.TEXT),
                 spine = dao.chaptersOf(b.id).map { ch ->
                     SpineItem(
                         index = ch.idx, title = ch.title, plainText = ch.plainText,
@@ -134,6 +138,7 @@ open class RoomPersistence(
             theme = enumOr(prefs.theme, ThemeChoice.SYSTEM),
             voice = enumOr(prefs.voice, Voice.DRY),
             textScale = prefs.textScale,
+            readerInk = enumOr(prefs.readerInk, ReaderInk.CREAM),
             nagEnabled = prefs.nagEnabled,
             wpm = prefs.wpm,
             importedBooks = imported,
@@ -171,6 +176,7 @@ open class RoomPersistence(
                 theme = state.theme.name,
                 voice = state.voice.name,
                 textScale = state.textScale,
+                readerInk = state.readerInk.name,
                 nagEnabled = state.nagEnabled,
                 wpm = state.wpm,
                 wittyRotationJson = json.encodeToString(state.wittyRotation),
@@ -205,6 +211,7 @@ open class RoomPersistence(
                 id = book.id, title = book.title, shortTitle = book.shortTitle, author = book.author,
                 coverGround = book.coverGround, coverAccent = book.coverAccent, onCover = book.onCover,
                 blurb = book.blurb, coverPath = book.coverPath,
+                format = book.format.name,
             ),
             chapters = book.spine.map { ch ->
                 ImportedChapterEntity(book.id, ch.index, ch.title, ch.plainText, json.encodeToString(ch.images))
@@ -214,6 +221,34 @@ open class RoomPersistence(
 
     override suspend fun deleteImportedBook(bookId: String) {
         db.dao().removeImportedBook(bookId)
+    }
+
+    /**
+     * One-time mimetype backfill. Books imported before the native-PDF-viewer era all
+     * defaulted to [com.nibble.app.core.domain.BookFormat.TEXT] (text was extracted into
+     * chapters), even when the original file on disk is a PDF. Re-sniff every TEXT book's
+     * raw bytes and promote the ones that are really PDFs so they open in the Drive-like
+     * viewer from now on.
+     *
+     * The DB work lives here; the actual byte sniff (file access) is platform-specific and
+     * passed in, and the "run exactly once" guard lives in the platform [Persistence]
+     * (e.g. [AndroidPersistence]). Returns the ids that were promoted so the caller can
+     * patch the already-loaded in-memory state without a second full load.
+     */
+    suspend fun backfillPdfFormats(sniffIsPdf: (bookId: String) -> Boolean): Set<String> {
+        val dao = db.dao()
+        val textName = com.nibble.app.core.domain.BookFormat.TEXT.name
+        val pdfName = com.nibble.app.core.domain.BookFormat.PDF.name
+        val promoted = mutableSetOf<String>()
+        dao.importedBooks()
+            .filter { it.format == textName }
+            .forEach { b ->
+                if (runCatching { sniffIsPdf(b.id) }.getOrDefault(false)) {
+                    dao.updateImportedBookFormat(b.id, pdfName)
+                    promoted += b.id
+                }
+            }
+        return promoted
     }
 
     /** First run after the upgrade: decode the JSON era, write it into tables, archive. */

@@ -79,6 +79,7 @@ data class AppState(
     val theme: ThemeChoice = ThemeChoice.SYSTEM,
     val voice: Voice = Voice.DRY,
     val textScale: Float = 1f,           // 0.8×–1.6×, scales prose only
+    val readerInk: com.nibble.app.core.domain.ReaderInk = com.nibble.app.core.domain.ReaderInk.CREAM,
     val nagEnabled: Boolean = true,
     val nagTime: String = "21:40",
     val wpm: Int = 220,
@@ -217,6 +218,7 @@ sealed interface Event {
     data class RestoreReadingHistory(val id: Long) : Event
     data object ClearReadingHistory : Event
     data class SetTextScale(val scale: Float) : Event
+    data class SetReaderInk(val ink: com.nibble.app.core.domain.ReaderInk) : Event
     data object ToggleNag : Event
     data object NextNibble : Event
     data object PrevNibble : Event
@@ -235,8 +237,22 @@ sealed interface Event {
     data class SetSleepTimer(val minutes: Int?) : Event
 
     data object SaveCurrentLine : Event
+    /** "Like" an arbitrary drag-selected phrase (Drive-style selection menu). Toggles. */
+    data class SaveSelection(
+        val bookId: String,
+        val spineIndex: Int,
+        val startChar: Int,
+        val endChar: Int,
+        val text: String,
+    ) : Event
     data class DeleteSavedLine(val id: Long) : Event
     data object OpenSavedLines : Event
+
+    /** Native PDF viewer closed: fold its active reading time into a reading session so
+     *  PDFs count toward streaks and minutes-read just like nibble/chapter reading. */
+    data class RecordPdfSession(val bookId: String, val activeSeconds: Int) : Event
+    /** "Like" a passage selected in the native PDF viewer — kept as a saved quote. */
+    data class SavePdfQuote(val bookId: String, val page: Int, val text: String) : Event
 
     data class DefineWord(
         val word: String,
@@ -289,6 +305,11 @@ class NibbleStore(
     private val onSyncEvent: (com.nibble.app.core.drive.SyncEvent) -> Unit = {},
     /** Offline word lookup (bundled dictionary). */
     private val dictionary: com.nibble.app.core.dict.Dictionary = com.nibble.app.core.dict.NoopDictionary(),
+    /**
+     * Opens a [BookFormat.PDF] book in the platform's native page viewer (Android only).
+     * null/no-op elsewhere — PDF books only exist on platforms that set this.
+     */
+    private val openPdf: (bookId: String) -> Unit = {},
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val _state = MutableStateFlow(AppState())
@@ -370,6 +391,7 @@ class NibbleStore(
                 theme = persisted.theme,
                 voice = persisted.voice,
                 textScale = persisted.textScale,
+                readerInk = persisted.readerInk,
                 nagEnabled = persisted.nagEnabled,
                 wpm = wpm,
                 books = books,
@@ -463,6 +485,7 @@ class NibbleStore(
                 }
             }
             is Event.SetTextScale -> { _state.update { it.copy(textScale = e.scale) }; requestSave() }
+            is Event.SetReaderInk -> { _state.update { it.copy(readerInk = e.ink) }; requestSave() }
             Event.ToggleNag -> { _state.update { it.copy(nagEnabled = !it.nagEnabled) }; requestSave() }
             Event.NextNibble -> advanceNibble()
             Event.PrevNibble -> prevNibble()
@@ -490,12 +513,15 @@ class NibbleStore(
             is Event.SetSleepTimer -> setSleepTimer(e.minutes)
 
             Event.SaveCurrentLine -> toggleSaveCurrentLine()
+            is Event.SaveSelection -> saveSelection(e)
             is Event.DeleteSavedLine -> {
                 _state.update { st -> st.copy(savedLines = st.savedLines.filter { it.id != e.id }) }
                 requestSave()
                 requestSync()
             }
             Event.OpenSavedLines -> push(Screen.SavedLines)
+            is Event.RecordPdfSession -> recordPdfSession(e)
+            is Event.SavePdfQuote -> savePdfQuote(e)
 
             is Event.DefineWord -> defineWord(e)
             Event.DismissDefinition -> dismissDefinition()
@@ -591,7 +617,16 @@ class NibbleStore(
 
     private fun openReader(bookId: String) {
         val s = _state.value
-        if (s.bookOf(bookId) == null || s.nibbles(bookId).isEmpty()) return
+        val book = s.bookOf(bookId) ?: return
+        // PDF books open in the native page viewer, not the nibble reader. The platform
+        // hook launches it; the store stays on the current screen (the shelf).
+        if (book.format == com.nibble.app.core.domain.BookFormat.PDF) {
+            if (s.current is Screen.Reader) flushSession()
+            stopNarrationForNavigation()
+            openPdf(bookId)
+            return
+        }
+        if (s.nibbles(bookId).isEmpty()) return
         if (s.current is Screen.Reader && s.reader?.bookId == bookId) return
         if (s.current is Screen.Reader && s.reader?.bookId != bookId) flushSession()
         stopNarrationForNavigation()
@@ -903,6 +938,64 @@ class NibbleStore(
                     startChar = start, endChar = end,
                     text = chapter.plainText.substring(start, end).trim(),
                     savedAt = Time.nowMillis(),
+                ),
+            )
+        }
+        requestSave()
+        requestSync()
+    }
+
+    /**
+     * "Like" a free-form selection from the Drive-style selection menu. Keyed, like beat
+     * saves, by (book, chapter, start) so liking the same span again un-likes it.
+     */
+    private fun saveSelection(e: Event.SaveSelection) {
+        val text = e.text.trim()
+        if (text.isEmpty()) return
+        val start = minOf(e.startChar, e.endChar)
+        val end = maxOf(e.startChar, e.endChar)
+        _state.update { st ->
+            val existing = st.savedLines.firstOrNull {
+                it.bookId == e.bookId && it.spineIndex == e.spineIndex && it.startChar == start
+            }
+            if (existing != null) st.copy(savedLines = st.savedLines.filter { it.id != existing.id })
+            else st.copy(
+                savedLines = st.savedLines + com.nibble.app.core.domain.SavedLine(
+                    id = ++lineSeq, bookId = e.bookId, spineIndex = e.spineIndex,
+                    startChar = start, endChar = end, text = text, savedAt = Time.nowMillis(),
+                ),
+            )
+        }
+        requestSave()
+        requestSync()
+    }
+
+    /** The native PDF viewer (a separate Activity) reports its accrued reading time on
+     *  close; record it as a session so PDF reading feeds the same streak/stats as the
+     *  nibble reader. Short glances (< 15s) are dropped, matching [endSession]. */
+    private fun recordPdfSession(e: Event.RecordPdfSession) {
+        if (e.activeSeconds < 15) return
+        if (_state.value.bookOf(e.bookId) == null) return
+        val id = ++sessionSeq
+        val session = Session(id, e.bookId, Time.nowMillis(), e.activeSeconds, 0, ReaderMode.NIBBLES)
+        _state.update { it.copy(sessions = it.sessions + session) }
+        maybeRecalibrate()
+        requestSave()
+        requestSync()
+    }
+
+    /** Save a quote liked in the native PDF viewer. Keyed by (book, text) so the same
+     *  passage isn't duplicated; the page is kept as a locator. */
+    private fun savePdfQuote(e: Event.SavePdfQuote) {
+        val text = e.text.trim()
+        if (text.isEmpty()) return
+        if (_state.value.bookOf(e.bookId) == null) return
+        _state.update { st ->
+            if (st.savedLines.any { it.bookId == e.bookId && it.text == text }) st
+            else st.copy(
+                savedLines = st.savedLines + com.nibble.app.core.domain.SavedLine(
+                    id = ++lineSeq, bookId = e.bookId, spineIndex = 0,
+                    startChar = e.page, endChar = e.page, text = text, savedAt = Time.nowMillis(),
                 ),
             )
         }
@@ -1424,6 +1517,7 @@ class NibbleStore(
             theme = s.theme,
             voice = s.voice,
             textScale = s.textScale,
+            readerInk = s.readerInk,
             nagEnabled = s.nagEnabled,
             wpm = s.wpm,
             // Imported books are written ONCE at import (their text never re-serializes here).

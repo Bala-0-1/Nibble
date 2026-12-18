@@ -98,11 +98,13 @@ fun App(
     epubFromBytes: (suspend (ByteArray) -> com.nibble.app.core.domain.Book)? = null,
     onSyncEvent: (com.nibble.app.core.drive.SyncEvent) -> Unit = {},
     dictionary: com.nibble.app.core.dict.Dictionary = com.nibble.app.core.dict.NoopDictionary(),
+    /** Opens a PDF book in the platform's native viewer (Android). No-op elsewhere. */
+    onOpenPdf: (bookId: String) -> Unit = {},
     reduceMotion: Boolean = false,
     onReady: (AppHandle) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
-    val store = remember { NibbleStore(scope, narrator, persistence, openUrl = onOpenUrl, epubFromBytes = epubFromBytes, onSyncEvent = onSyncEvent, dictionary = dictionary) }
+    val store = remember { NibbleStore(scope, narrator, persistence, openUrl = onOpenUrl, epubFromBytes = epubFromBytes, onSyncEvent = onSyncEvent, dictionary = dictionary, openPdf = onOpenPdf) }
     LaunchedEffect(Unit) {
         store.bootstrap()
         onReady(AppHandle(store))
@@ -187,6 +189,10 @@ fun App(
                     return@Box
                 }
                 Box(Modifier.fillMaxHeight().widthIn(max = AppDimens.contentMaxWidth).fillMaxWidth()) {
+                // Home leaves composition whenever the reader (or any full screen) is on
+                // top; this root-level holder keeps its saveable state — the shelf/tab
+                // scroll positions included — so returning lands where you left off.
+                val homeState = rememberSaveableStateHolder()
                 when (val screen = state.current) {
                     Screen.Diagnosis ->
                         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
@@ -196,7 +202,7 @@ fun App(
                         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
                             PickBookScreen(state, onEvent)
                         }
-                    Screen.Home -> HomeScaffold(state, onEvent)
+                    Screen.Home -> homeState.SaveableStateProvider("home") { HomeScaffold(state, onEvent) }
                     is Screen.Reader -> ReaderScreen(state, onEvent)
                     is Screen.Reward ->
                         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {

@@ -39,8 +39,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.onGloballyPositioned
+import kotlin.math.roundToInt
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -388,15 +399,22 @@ fun ProseText(
     text: String,
     style: TextStyle,
     modifier: Modifier = Modifier,
+    textColor: Color? = null,   // reading-ink override; defaults to the theme ink
     markerRange: IntRange? = null,
     dimFrom: Int? = null,
     onTapOffset: ((Int) -> Unit)? = null,
     onAdvanceSentence: (() -> Unit)? = null,
     onWordLongPress: ((TextWord) -> Unit)? = null,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
+    // ---- Drive-style free selection (opt-in via onSelectionChange) ----
+    // When wired, a long-press starts a word selection (draggable handles + a floating
+    // Copy/Define/Like menu) instead of firing onWordLongPress, and a plain tap clears it.
+    selection: IntRange? = null,
+    onSelectionChange: ((IntRange?) -> Unit)? = null,
+    selectionMenu: (@Composable () -> Unit)? = null,
 ) {
     val c = LocalNibbleColors.current
-    val annotated: AnnotatedString = remember(text, markerRange, dimFrom, c) {
+    val annotated: AnnotatedString = remember(text, markerRange, dimFrom, selection, c) {
         buildAnnotatedString {
             append(text)
             markerRange?.let {
@@ -408,21 +426,36 @@ fun ProseText(
                 val start = it.coerceIn(0, text.length)
                 if (start < text.length) addStyle(SpanStyle(color = c.inkFaint), start, text.length)
             }
+            selection?.let {
+                val start = it.first.coerceIn(0, text.length)
+                val end = (it.last + 1).coerceIn(0, text.length)
+                if (end > start) addStyle(SpanStyle(background = c.clayWash, color = c.ink), start, end)
+            }
         }
     }
     var layout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
     val currentOnTap by rememberUpdatedState(onTapOffset)
     val currentOnWordLongPress by rememberUpdatedState(onWordLongPress)
-    val gestures = if (onTapOffset != null || onWordLongPress != null) {
-        Modifier.pointerInput(text, onTapOffset != null, onWordLongPress != null) {
+    val currentOnSelection by rememberUpdatedState(onSelectionChange)
+    val currentSelection by rememberUpdatedState(selection)
+    val selectionEnabled = onSelectionChange != null
+    val gestures = if (onTapOffset != null || onWordLongPress != null || selectionEnabled) {
+        Modifier.pointerInput(text, onTapOffset != null, onWordLongPress != null, selectionEnabled) {
             detectTapGestures(
-                onTap = if (onTapOffset == null) null else { position ->
-                    layout?.hitOffset(position)?.let { currentOnTap?.invoke(it) }
+                onTap = { position ->
+                    // With a live selection, any tap dismisses it (and a second tap on the
+                    // same phrase therefore turns its highlight off); otherwise advance.
+                    if (selectionEnabled && currentSelection != null) {
+                        currentOnSelection?.invoke(null)
+                    } else {
+                        layout?.hitOffset(position)?.let { currentOnTap?.invoke(it) }
+                    }
                 },
-                onLongPress = if (onWordLongPress == null) null else { position ->
-                    val offset = layout?.hitOffset(position) ?: return@detectTapGestures
-                    val word = wordAt(text, offset) ?: return@detectTapGestures
-                    currentOnWordLongPress?.invoke(word)
+                onLongPress = onLongPress@{ position ->
+                    val offset = layout?.hitOffset(position) ?: return@onLongPress
+                    val word = wordAt(text, offset) ?: return@onLongPress
+                    if (selectionEnabled) currentOnSelection?.invoke(word.start..(word.endExclusive - 1))
+                    else currentOnWordLongPress?.invoke(word)
                 },
             )
         }
@@ -432,11 +465,127 @@ fun ProseText(
         // Assistive activation has no touch coordinate; keep its explicit next-sentence action.
         onClick(label = nextSentenceLabel) { onAdvanceSentence(); true }
     } else Modifier
-    Text(
-        annotated, style = style, color = c.ink,
-        onTextLayout = { layout = it; onTextLayout?.invoke(it) },
-        modifier = modifier.then(gestures).then(action),
-    )
+    Box(modifier) {
+        Text(
+            annotated, style = style, color = textColor ?: c.ink,
+            onTextLayout = { layout = it; onTextLayout?.invoke(it) },
+            modifier = Modifier.fillMaxWidth().then(gestures).then(action),
+        )
+        val lay = layout
+        val sel = selection
+        if (selectionEnabled && sel != null && lay != null && text.isNotEmpty()) {
+            SelectionOverlay(
+                text = text, layout = lay, selection = sel, handleColor = c.clay,
+                onSelectionChange = { onSelectionChange?.invoke(it) },
+                menu = selectionMenu,
+            )
+        }
+    }
+}
+
+/** Draggable start/end handles plus the floating action menu for a live text selection. */
+@Composable
+private fun SelectionOverlay(
+    text: String,
+    layout: TextLayoutResult,
+    selection: IntRange,
+    handleColor: Color,
+    onSelectionChange: (IntRange) -> Unit,
+    menu: (@Composable () -> Unit)?,
+) {
+    val density = LocalDensity.current
+    val len = text.length
+    val first = selection.first.coerceIn(0, len)
+    val lastExcl = (selection.last + 1).coerceIn(first, len)
+    val startCaret = layout.getCursorRect(first)
+    val endCaret = layout.getCursorRect(lastExcl)
+
+    val ringColor = LocalNibbleColors.current.paper
+    SelectionHandle(
+        anchor = Offset(startCaret.left, startCaret.bottom), pointLeft = false,
+        color = handleColor, ringColor = ringColor,
+        label = stringResource(Res.string.selection_handle_start),
+    ) { boxPos ->
+        val off = layout.getOffsetForPosition(boxPos).coerceIn(0, selection.last)
+        onSelectionChange(off..selection.last)
+    }
+    SelectionHandle(
+        anchor = Offset(endCaret.left, endCaret.bottom), pointLeft = true,
+        color = handleColor, ringColor = ringColor,
+        label = stringResource(Res.string.selection_handle_end),
+    ) { boxPos ->
+        val newLast = (layout.getOffsetForPosition(boxPos) - 1).coerceIn(first, len - 1)
+        onSelectionChange(first..newLast)
+    }
+
+    menu?.let { content ->
+        var menuH by remember { mutableStateOf(0) }
+        val gap = with(density) { 10.dp.toPx() }.roundToInt()
+        val handlePx = with(density) { SelectionHandleSize.toPx() }.roundToInt()
+        Box(
+            Modifier
+                .onGloballyPositioned { menuH = it.size.height }
+                .offset {
+                    val rawY = startCaret.top.roundToInt() - menuH - gap
+                    // If there's no room above the first line, drop the menu below the selection.
+                    val y = if (rawY >= 0) rawY else endCaret.bottom.roundToInt() + handlePx + gap
+                    IntOffset(startCaret.left.roundToInt().coerceAtLeast(0), y)
+                },
+        ) { content() }
+    }
+}
+
+/** Touch target for a selection handle — generous so the ball is easy to grab. */
+private val SelectionHandleSize = 48.dp
+
+@Composable
+private fun SelectionHandle(
+    anchor: Offset,
+    pointLeft: Boolean,
+    color: Color,
+    ringColor: Color,
+    label: String,
+    onDrag: (Offset) -> Unit,
+) {
+    val touch = SelectionHandleSize
+    val density = LocalDensity.current
+    val halfPx = with(density) { touch.toPx() } / 2f
+    val currentAnchor by rememberUpdatedState(anchor)
+    val currentOnDrag by rememberUpdatedState(onDrag)
+    var point by remember { mutableStateOf(anchor) }
+    Canvas(
+        Modifier
+            // Centre the touch box on the caret; the ball sits just below the baseline.
+            .offset { IntOffset((anchor.x - halfPx).roundToInt(), anchor.y.roundToInt()) }
+            .size(touch)
+            .semantics { contentDescription = label }
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { point = currentAnchor },
+                    onDrag = { change, amount -> change.consume(); point += amount; currentOnDrag(point) },
+                )
+            },
+    ) {
+        // A bigger, solid ball with a short stem to the caret, outlined in the page colour
+        // so it stays crisp over any word. Radius scales with the (now larger) touch box.
+        val r = size.minDimension * 0.28f
+        val cx = size.width / 2f
+        val cy = r * 1.5f
+        val ring = r * 0.34f
+        val tipX = if (pointLeft) cx - r else cx + r
+        val stem = Path().apply {
+            moveTo(tipX, 0f)
+            lineTo(cx - r, cy)
+            lineTo(cx + r, cy)
+            close()
+        }
+        // Contrasting outline first (ring + stem halo), then the solid handle on top.
+        drawCircle(ringColor, radius = r + ring, center = Offset(cx, cy))
+        drawPath(stem, ringColor, style = Stroke(width = ring * 2f))
+        drawPath(stem, color)
+        drawCircle(color, radius = r, center = Offset(cx, cy))
+        drawCircle(ringColor, radius = r * 0.30f, center = Offset(cx, cy))
+    }
 }
 
 /** Ignore empty margins and resolve the glyph under the finger, rather than its nearest caret. */

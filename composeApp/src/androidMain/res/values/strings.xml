@@ -41,4 +41,11 @@
     <string name="import_unknown_author">Unknown</string>
     <string name="import_epub_by_author">Imported · %1$s</string>
     <string name="import_chapter_title">Chapter %1$d</string>
+    <!-- Native PDF viewer -->
+    <string name="pdf_define">Define</string>
+    <string name="pdf_like">Like</string>
+    <string name="pdf_liked">Saved to your lines</string>
+    <string name="pdf_define_dismiss">Close</string>
+    <string name="pdf_define_not_found">No definition for “%1$s”.</string>
+    <string name="pdf_open_failed">Couldn\'t open this PDF.</string>
 </resources>
